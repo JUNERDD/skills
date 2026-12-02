@@ -1,6 +1,6 @@
 ---
 name: thermobot
-description: Run an extremely strict structural code-quality review of a change set, persist every finding in a fresh Markdown report directory, then verify and resolve the findings the user wants fixed through scoped, behavior-preserving repairs. The gate targets missed simplifications, responsibility concentration, abstraction and ownership boundaries, hack-like shortcuts that mask root causes or bypass the owning layer, type contracts, branching growth, duplication, and 350-line file pressure; correct behavior alone does not pass. Use when the user explicitly requests Thermobot or a thermo review, or when conversation context shows an unambiguous intent to act on a Thermobot report or a legacy hack-review report. The review phase writes only its report and never modifies reviewed code or Git state.
+description: Run an extremely strict structural code-quality review of a change set, persist every finding in a fresh Markdown report directory, then verify and resolve the findings the user wants fixed through scoped, behavior-preserving repairs. The gate targets missed simplifications, responsibility concentration, abstraction and ownership boundaries, hack-like shortcuts that mask root causes or bypass the owning layer, type contracts, branching growth, duplication and reinvention of what the repository or its declared dependencies already provide, and 350-line file pressure; correct behavior alone does not pass. Use when the user explicitly requests Thermobot or a thermo review, or when conversation context shows an unambiguous intent to act on a Thermobot report or a legacy hack-review report. The review phase writes only its report and never modifies reviewed code or Git state.
 ---
 
 # Thermobot
@@ -24,9 +24,10 @@ After the review, write the report and return its short summary. Stop there for 
 
 ## Boundary
 
-Thermobot owns structural quality, including whether the implementation leans on brittle, hack-like shortcuts. Other questions belong elsewhere:
+Thermobot owns structural quality, including whether the implementation leans on brittle, hack-like shortcuts or reinvents something that already exists. Other questions belong elsewhere:
 
 - `bugbot`: correctness, security, data loss, introduced production bugs, or user-visible regressions are the main question.
+- `plan-mode`: searching for reusable assets before anything is built.
 - `exhaustive-code-slimmer`: the user wants code deleted or simplified directly, not reviewed first.
 
 ## Structural Standards
@@ -40,6 +41,7 @@ The review uses these standards to find problems; the fix phase uses them to cho
 - Treat hack-like shortcuts as ownership findings: impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, and write-then-fix-up flows let behavior look correct while the invariant drifts away from its owner. Separate them from bounded intentional exceptions, and never mistake defensive handling of genuinely external input for papering over an impossible internal state. [references/shortcut-lenses.md](references/shortcut-lenses.md) holds the lenses, evidence bar, and exception rules.
 - Question optionality, casts, `any`, `unknown`, loose object shapes, conflated flags or predicates overloading distinct states, and missing-vs-empty sentinel collapse (`null`/`undefined` coerced into `""`/`[]`) that hide an invariant.
 - Flag duplicated logic, bespoke helpers, pass-through abstractions, serialized orchestration, and partial-update flows that add reasoning cost.
+- Treat reinvention as duplicated ownership: a change that rebuilds what the repository, the standard library, or a declared dependency already provides needs a reason. Similar-looking code is a lead, not proof; when the copies encode different domain knowledge or change for different reasons, the divergence is justified. [references/reuse-lenses.md](references/reuse-lenses.md) holds the incumbent search, duplicate classes, divergence test, and remedies.
 - Before prescribing removal or flattening of branches, modes, locks, initiation-time context capture, restoration, backfill, rollback, or cache-invalidation paths, or serialized orchestration, verify they are not load-bearing for concurrency, ordering, staleness, failure recovery, or lifecycle isolation. Never propose a `Simpler path` that trades structural neatness for broken runtime invariants.
 - Favor the narrow change that removes moving parts, responsibility breadth, or dependency entanglement over a broad rewrite; never trade one oversized file for a larger graph of pass-through modules.
 - Passing tests do not prove structural soundness, and style, naming, or formatting matter only when they hide a concrete maintainability risk.
@@ -72,7 +74,7 @@ In maintained source, a physical line count (`wc -l`) of `>= 350` lines triggers
 ### Recursive Sweep
 
 1. Inventory the scope: changed and untracked files with baseline and current physical line counts (`wc -l`), touched tests and config, non-source or generated/vendored exclusions, and every touched ownership boundary (helper, hook, service, adapter, middleware, cache, serializer, validator, store, permission gate, lifecycle path, config default, feature flag, invariant, or extension point), each of which needs a coverage row even when it yields no finding. Partition large or multi-subsystem scopes upfront by behavior or ownership area so context pressure never causes silent truncation.
-2. Seed a candidate frontier from every meaningful changed area: file growth, new branches, helpers, abstractions, types, imports and exports, async orchestration, persistence paths, UI state, tests, duplicated blocks, and new fallbacks, guards, retries, special cases, or paths around a shared boundary. Read [references/shortcut-lenses.md](references/shortcut-lenses.md) before the sweep and apply the lenses that match the changed constructs.
+2. Seed a candidate frontier from every meaningful changed area: file growth, new branches, helpers, abstractions, types, imports and exports, async orchestration, persistence paths, UI state, tests, duplicated blocks, and new fallbacks, guards, retries, special cases, or paths around a shared boundary. Read [references/shortcut-lenses.md](references/shortcut-lenses.md) before the sweep and apply the lenses that match the changed constructs. When the change adds helpers, utilities, types, adapters, services, or copied blocks, also read [references/reuse-lenses.md](references/reuse-lenses.md) and search for an incumbent; on a broad change, `scripts/reinvention_audit.py --focus <changed path>` adds clone and copy-comment leads.
 3. Review high-yield candidates first: whole-file and boundary issues, then abstraction and ownership, then local branch and helper simplifications.
 4. Trace each candidate inward through local control flow and outward through callers, callees, public or upstream contracts, tests, and canonical helpers:
    - Inspect cross-module and upstream contracts both to discover duplicate ownership or wrong abstraction boundaries and to verify whether extra guards, shapes, or indirection are externally required.

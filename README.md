@@ -29,7 +29,6 @@ If you are deciding what to install, start here:
 
 - [`comment-strategist`](#comment-strategist) - add high-value code comments without comment noise
 - [`exhaustive-code-slimmer`](#exhaustive-code-slimmer) - exhaustively reduce maintained code while preserving behavior
-- [`reduce-reinvention`](#reduce-reinvention) - find duplicated effort and guide reuse-first consolidation
 - [`composable-components`](#composable-components) - author compound React APIs with genuinely configurable public parts
 - [`find-local-skill`](#find-local-skill) - decompose requests, then find relevant local skills
 - [`github-context7-research`](#github-context7-research) - verify library docs against version-matched source and history
@@ -85,7 +84,6 @@ npx skills@latest add JUNERDD/skills --skill multitask-coordinator
 npx skills@latest add JUNERDD/skills --skill plan-mode
 npx skills@latest add JUNERDD/skills --skill comment-strategist
 npx skills@latest add JUNERDD/skills --skill exhaustive-code-slimmer
-npx skills@latest add JUNERDD/skills --skill reduce-reinvention
 npx skills@latest add JUNERDD/skills --skill composable-components
 npx skills@latest add JUNERDD/skills --skill find-local-skill
 npx skills@latest add JUNERDD/skills --skill github-context7-research
@@ -168,33 +166,6 @@ Key entry points:
 - Code-slim audit script: [`skills/exhaustive-code-slimmer/scripts/code_slim_audit.py`](./skills/exhaustive-code-slimmer/scripts/code_slim_audit.py)
 - Exhaustive shrink script: [`skills/exhaustive-code-slimmer/scripts/exhaustive_shrink.py`](./skills/exhaustive-code-slimmer/scripts/exhaustive_shrink.py)
 - Optional runtime metadata: [`skills/exhaustive-code-slimmer/agents/openai.yaml`](./skills/exhaustive-code-slimmer/agents/openai.yaml)
-
-### `reduce-reinvention`
-
-[`skills/reduce-reinvention/`](./skills/reduce-reinvention/) identifies and reduces duplicated effort across code, libraries, services, templates, docs, platform workflows, and architecture decisions. It combines a reuse-first workflow with audit scripts and decision templates so teams can adopt, adapt, consolidate, or justify divergence with evidence. Audits and plans return recommendations; implementation, asset catalogs, and ongoing governance follow the requested delivery scope.
-
-Install:
-
-```bash
-npx skills@latest add JUNERDD/skills --skill reduce-reinvention
-```
-
-Best for:
-
-- auditing duplicated implementations and overlapping reusable assets
-- deciding build-vs-reuse/buy with ownership, maintenance, security, and migration tradeoffs
-- creating reuse catalogs, ADR/RFC records, migration plans, or golden-path guidance
-
-Key entry points:
-
-- Workflow and guardrails: [`skills/reduce-reinvention/SKILL.md`](./skills/reduce-reinvention/SKILL.md)
-- Reuse playbook: [`skills/reduce-reinvention/references/reuse-playbook.md`](./skills/reduce-reinvention/references/reuse-playbook.md)
-- Audit checklist: [`skills/reduce-reinvention/references/audit-checklist.md`](./skills/reduce-reinvention/references/audit-checklist.md)
-- Decision matrix: [`skills/reduce-reinvention/references/decision-matrix.md`](./skills/reduce-reinvention/references/decision-matrix.md)
-- Output templates: [`skills/reduce-reinvention/references/templates.md`](./skills/reduce-reinvention/references/templates.md)
-- Reinvention audit script: [`skills/reduce-reinvention/scripts/reinvention_audit.py`](./skills/reduce-reinvention/scripts/reinvention_audit.py)
-- Reuse catalog script: [`skills/reduce-reinvention/scripts/reuse_catalog.py`](./skills/reduce-reinvention/scripts/reuse_catalog.py)
-- Optional runtime metadata: [`skills/reduce-reinvention/agents/openai.yaml`](./skills/reduce-reinvention/agents/openai.yaml)
 
 ### `composable-components`
 
@@ -368,7 +339,7 @@ Key entry points:
 
 ### `plan-mode`
 
-[`skills/plan-mode/`](./skills/plan-mode/) creates and validates a directory-backed editable Markdown implementation plan (`docs/plans/<YYYY-MM-DD>-<slug>/plan.md`) when an inspectable planning deliverable or architecture/tradeoff synthesis is requested. Every plan starts compact with `plan.md` alone and scales progressively on demand into modular companion files (`research.md`, `design.md`, `decisions.md`, `tasks/<shard>.md`, and colocated or archived `$grill-me` outcomes under `grill-me/`). Planning-only requests stop before implementation; plan-and-build requests continue within existing authorization. Complexity or multiple files alone do not introduce an approval gate.
+[`skills/plan-mode/`](./skills/plan-mode/) creates and validates a directory-backed editable Markdown implementation plan (`docs/plans/<YYYY-MM-DD>-<slug>/plan.md`) when an inspectable planning deliverable or architecture/tradeoff synthesis is requested. Every plan starts compact with `plan.md` alone and scales progressively on demand into modular companion files (`research.md`, `design.md`, `decisions.md`, `tasks/<shard>.md`, and colocated or archived `$grill-me` outcomes under `grill-me/`). Before a todo introduces a new helper, module, service, template, workflow, or dependency, research searches for what already provides it and records the reuse decision (adopt, adapt, extend, or build with a reason), moving material build-versus-reuse tradeoffs into `decisions.md`. Planning-only requests stop before implementation; plan-and-build requests continue within existing authorization. Complexity or multiple files alone do not introduce an approval gate.
 
 Install:
 
@@ -379,6 +350,7 @@ npx skills@latest add JUNERDD/skills --skill plan-mode
 Best for:
 
 - preparing a requested directory-backed implementation plan for broad or multi-file work
+- checking for existing code, dependencies, and external options before a plan commits to building something new
 - keeping `plan.md` concise for approval while offloading deep traces (`research.md`), contracts/diagrams (`design.md`), and tradeoffs (`decisions.md`) on demand
 - splitting multi-phase or parallel work into executable shard specs (`tasks/<shard>.md`) with directory-wide link, placeholder, and orphan checks
 - colocating `$grill-me` sessions inside `<plan-dir>/grill-me/` or archiving external outcomes into the plan workspace
@@ -556,7 +528,7 @@ Key entry points:
 
 ### `thermobot`
 
-[`skills/thermobot/`](./skills/thermobot/) runs a two-phase structural quality gate in one skill and replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills. Review resolves the requested scope (including branch-base resolution, review snapshot identity, and explicit notices for unreviewed branch commits or unstaged changes outside narrower scans), sweeps changed areas through a recursive candidate frontier and exhaustive caller/owner checks (marking any `Not covered` area as `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, write-then-fix-up flows) that compare where an invariant is owned with where the change absorbs it, records bounded intentional exceptions separately from findings, and persists every distinct finding in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and file-inventory ledgers that a bundled checker keeps consistent, so large reviews stay navigable. The directory is review's only write.
+[`skills/thermobot/`](./skills/thermobot/) runs a two-phase structural quality gate in one skill and replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills, and takes over the review side of the former `reduce-reinvention` skill. Review resolves the requested scope (including branch-base resolution, review snapshot identity, and explicit notices for unreviewed branch commits or unstaged changes outside narrower scans), sweeps changed areas through a recursive candidate frontier and exhaustive caller/owner checks (marking any `Not covered` area as `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, write-then-fix-up flows) that compare where an invariant is owned with where the change absorbs it, records bounded intentional exceptions separately from findings, checks new helpers and copied blocks for reinvention of what the repository, the standard library, or a declared dependency already provides (classifying the duplicate, testing whether divergence is justified, and choosing between adopt, adapt, extend, extract, or retire, with an optional diff-focused clone scan), and persists every distinct finding in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and file-inventory ledgers that a bundled checker keeps consistent, so large reviews stay navigable. The directory is review's only write.
 
 Fix checks the recorded snapshot for drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions instead of removing necessary guards, pushes back on stale or incorrect claims with evidence, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, verifies behavior parity with honest direct test-coverage reporting (including `0%`), and returns a disposition ledger that accounts for every finding against the unchanged report. A request to review and fix continues into repair once the report is persisted; review-only requests stop at the report, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fixes stay unstaged, and there is no automatic review-fix-review loop (only a bounded fresh-context delta re-scan recommendation for untested stateful or concurrency refactors). Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up intent to act on a Thermobot report during the fix phase and never auto-triggers fresh reviews on generic prompts.
 
@@ -571,6 +543,7 @@ Best for:
 - reviewing whether a change makes the implementation more tangled, oversized, or indirect
 - finding missed simplification, cohesive responsibility splits, canonical-ownership moves, and type-boundary opportunities
 - catching hack-like shortcuts that hide a broken invariant, duplicate an existing owner, or reach around a shared boundary
+- catching changes that rebuild an existing helper, business rule, or declared dependency, without forcing extraction where divergence is justified
 - producing a durable report directory with candidate coverage, line-count evidence, and residual blind spots that stays navigable on large reviews
 - resolving all or selected findings through verified, behavior-preserving fixes, evidence-backed waivers, or carry-forward decisions
 
@@ -578,10 +551,12 @@ Key entry points:
 
 - Phase routing, review workflow, and structural standards: [`skills/thermobot/SKILL.md`](./skills/thermobot/SKILL.md)
 - Shortcut lenses and intentional exceptions: [`skills/thermobot/references/shortcut-lenses.md`](./skills/thermobot/references/shortcut-lenses.md)
+- Reuse lenses, divergence test, and remedies: [`skills/thermobot/references/reuse-lenses.md`](./skills/thermobot/references/reuse-lenses.md)
+- Diff-focused reinvention scan: [`skills/thermobot/scripts/reinvention_audit.py`](./skills/thermobot/scripts/reinvention_audit.py)
 - Report directory template: [`skills/thermobot/references/report-template.md`](./skills/thermobot/references/report-template.md)
 - Report-scoped fix workflow: [`skills/thermobot/references/fix-workflow.md`](./skills/thermobot/references/fix-workflow.md)
 - Report consistency checker: [`skills/thermobot/scripts/check_report.py`](./skills/thermobot/scripts/check_report.py)
-- Checker regression tests: [`skills/thermobot/scripts/test_check_report.py`](./skills/thermobot/scripts/test_check_report.py)
+- Checker and scan regression tests: [`skills/thermobot/scripts/test_check_report.py`](./skills/thermobot/scripts/test_check_report.py), [`skills/thermobot/scripts/test_reinvention_audit.py`](./skills/thermobot/scripts/test_reinvention_audit.py)
 - Optional runtime metadata: [`skills/thermobot/agents/openai.yaml`](./skills/thermobot/agents/openai.yaml)
 
 ### `artifact-template-soft-focus-color-haze`
@@ -679,10 +654,13 @@ When you add more skills later:
     │   ├── references/
     │   │   ├── fix-workflow.md
     │   │   ├── report-template.md
+    │   │   ├── reuse-lenses.md
     │   │   └── shortcut-lenses.md
     │   └── scripts/
     │       ├── check_report.py
-    │       └── test_check_report.py
+    │       ├── reinvention_audit.py
+    │       ├── test_check_report.py
+    │       └── test_reinvention_audit.py
     ├── debug/
     │   ├── SKILL.md
     │   ├── agents/

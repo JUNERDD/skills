@@ -105,6 +105,8 @@ python3 -B "$helper" check "$plan_dir"
 
 1. Resolve the phase (planning-only vs authorized plan-and-build) and initialize or reuse `<plan-dir>/plan.md` immediately, then cite its path.
 2. Perform proportionate read-only research across the codebase, docs, diagnostics, and local conventions.
+   - Before a todo introduces a new helper, module, service, type, template, workflow, or dependency, search for what already provides it: the repository and its sibling packages first, then the runtime's standard library and dependencies the project already declares, then established external options when adding a dependency is genuinely on the table. Search by concept as well as by name.
+   - Record the reuse decision beside that todo: adopt the incumbent, adapt it through an existing extension point, extend it, or build new with the reason reuse fails (fit, ownership, maintenance, compatibility, license, or cost). Move a material build-versus-reuse tradeoff, or a new dependency, into `decisions.md` with the rejected alternative. Similar-looking code is not a reason to merge; keep copies apart when they encode different domain knowledge or change for different reasons.
 3. Keep `plan.md` concise and reviewable: record high-signal summary, code references, top-level `Plan Todos`, validation commands, risks, and accurate approval/authorization state.
 4. Scale the directory progressively via `plan_artifact.py add` only when content justifies separation:
    - Offload deep codebase traces and constraints into `research.md`.
