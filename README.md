@@ -37,7 +37,7 @@ If you are deciding what to install, start here:
 - [`mr`](#mr) - use and maintain the Git MR/PR helper CLI
 - [`split-commits`](#split-commits) - split a mixed working tree into focused local commits
 - [`multitask-coordinator`](#multitask-coordinator) - coordinate multi-step work across subagents and sub-task sessions with hierarchical task and decision ownership
-- [`plan-mode`](#plan-mode) - create editable implementation plans within the requested scope
+- [`plan-mode`](#plan-mode) - create directory-backed editable implementation plans within the requested scope
 - [`debug`](#debug) - batch broad first-pass breakpoints, then prove, repair, and verify runtime bugs
 - [`bugbot`](#bugbot) - persist introduced-bug reports, then recognize report-repair intent
 - [`code-review`](#code-review) - run product-grounded deep reviews with bounded report lineage
@@ -380,7 +380,7 @@ Key entry points:
 
 ### `plan-mode`
 
-[`skills/plan-mode/`](./skills/plan-mode/) creates a disk-backed editable Markdown plan when the user requests planning, a saved plan file, or architecture/tradeoff analysis. It researches concrete file/code references, resolves material questions, and maintains buildable todos. Planning-only requests stop before implementation; plan-and-build requests continue within existing authorization. Complexity or multiple files alone do not introduce an approval gate. Use `$grill-me` for a requested interview or unresolved user decisions that benefit from one.
+[`skills/plan-mode/`](./skills/plan-mode/) creates and validates a directory-backed editable Markdown implementation plan (`docs/plans/<YYYY-MM-DD>-<slug>/plan.md`) when an inspectable planning deliverable or architecture/tradeoff synthesis is requested. Every plan starts compact with `plan.md` alone and scales progressively on demand into modular companion files (`research.md`, `design.md`, `decisions.md`, `tasks/<shard>.md`, and colocated or archived `$grill-me` outcomes under `grill-me/`). Planning-only requests stop before implementation; plan-and-build requests continue within existing authorization. Complexity or multiple files alone do not introduce an approval gate.
 
 Install:
 
@@ -390,16 +390,18 @@ npx skills@latest add JUNERDD/skills --skill plan-mode
 
 Best for:
 
-- preparing a requested implementation plan for broad or multi-file work
-- tracing routes, data flow, architecture constraints, tradeoffs, or risky operations
-- maintaining an editable plan document with file references and checkbox todos
-- invoking `$grill-me` for an interview or material unresolved user decisions
-- building all or selected todos within existing authorization, or handing off a planning-only result
+- preparing a requested directory-backed implementation plan for broad or multi-file work
+- keeping `plan.md` concise for approval while offloading deep traces (`research.md`), contracts/diagrams (`design.md`), and tradeoffs (`decisions.md`) on demand
+- splitting multi-phase or parallel work into executable shard specs (`tasks/<shard>.md`) with directory-wide link, placeholder, and orphan checks
+- colocating `$grill-me` sessions inside `<plan-dir>/grill-me/` or archiving external outcomes into the plan workspace
+- building all or selected todos/shards within existing authorization, or handing off a planning-only result
 
 Key entry points:
 
 - Workflow and guardrails: [`skills/plan-mode/SKILL.md`](./skills/plan-mode/SKILL.md)
-- Plan artifact helper: [`skills/plan-mode/scripts/plan_artifact.py`](./skills/plan-mode/scripts/plan_artifact.py)
+- Plan directory CLI helper: [`skills/plan-mode/scripts/plan_artifact.py`](./skills/plan-mode/scripts/plan_artifact.py)
+- Plan helper regression tests: [`skills/plan-mode/scripts/test_plan_artifact.py`](./skills/plan-mode/scripts/test_plan_artifact.py)
+- Directory layout reference: [`skills/plan-mode/references/directory-layout.md`](./skills/plan-mode/references/directory-layout.md)
 - Architecture reference: [`skills/plan-mode/references/architecture.md`](./skills/plan-mode/references/architecture.md)
 - Optional runtime metadata: [`skills/plan-mode/agents/openai.yaml`](./skills/plan-mode/agents/openai.yaml)
 
@@ -915,6 +917,16 @@ When you add more skills later:
     │       ├── durable-subtasks.md
     │       ├── ephemeral-shared-memory.md
     │       └── scheduler-audit.md
+    ├── plan-mode/
+    │   ├── SKILL.md
+    │   ├── agents/
+    │   │   └── openai.yaml
+    │   ├── references/
+    │   │   ├── architecture.md
+    │   │   └── directory-layout.md
+    │   └── scripts/
+    │       ├── plan_artifact.py
+    │       └── test_plan_artifact.py
     ├── receiving-code-review/
     │   ├── SKILL.md
     │   ├── agents/

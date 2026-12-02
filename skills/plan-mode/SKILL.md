@@ -1,75 +1,49 @@
 ---
 name: plan-mode
-description: Create or update an editable Markdown implementation plan with code references, decisions, and todos. Use when the user requests a plan, planning-only work, a saved plan file, or architecture and tradeoff analysis as the deliverable. Task complexity or multiple files alone should not activate a planning-only approval gate during authorized implementation.
+description: >-
+  Design, maintain, and validate a directory-backed Markdown implementation
+  plan with modular research notes, architecture specs, decision records, and
+  executable task shards. Applies when the desired deliverable or workflow
+  phase is an inspectable, editable plan workspace, architecture and tradeoff
+  synthesis, or structured build handoff rather than immediate unrecorded
+  execution. Does not introduce an extra approval gate when implementation is
+  already authorized and no saved plan artifact is needed.
 ---
 
 # Plan Mode
 
 ## Overview
 
-Create a disk-backed editable Markdown plan, research the codebase into it, resolve material questions, and keep file references and todos current. The plan file records the work; the user's instructions determine whether to stop at planning or continue into implementation.
+Create and maintain a directory-backed editable Markdown plan (`<plan-dir>/plan.md`), research the codebase into it, offload deep findings, contracts, decision logs, or execution shards into modular companion files on demand, resolve material questions, and validate the entire plan directory before handoff or execution.
 
-Read `references/architecture.md` only for complex planning cases involving tool policy, read-only subagent exploration, diagrams, multi-system data flow, or non-trivial handoff from an approved plan to execution.
+Read bundled references only when needed:
+
+- Read `references/directory-layout.md` when adding companion documents (`research.md`, `design.md`, `decisions.md`, `tasks/<shard>.md`, `grill-me/`), scaling a plan across phases, or handing off shards to subagents.
+- Read `references/architecture.md` for complex planning cases involving tool boundaries, read-only subagent exploration, Mermaid diagrams, or non-trivial execution handoffs.
+
+## Dependencies
+
+- **`grill-me`**: Delegated pressure-testing and logged one-question-at-a-time interrogation for unresolved high-leverage user decisions. When invoked during `plan-mode`, write its session directly into `<plan-dir>/grill-me/` via `--dir "$plan_dir/grill-me"`; if a session was finalized externally beforehand, archive its planning-ready outcome into `<plan-dir>/grill-me/` via `plan_artifact.py add --kind grill-outcome`.
+- **`multitask-coordinator`** (optional downstream consumer): Multi-shard plans split into disjoint `tasks/<shard-slug>.md` files can be handed off cleanly during execution so each worker reads only `plan.md` and its assigned shard.
 
 ## Core Contract
 
-Resolve the requested phase from the conversation before applying the planning boundary:
+Resolve the active phase and authorization scope from the conversation before applying the planning boundary:
 
-- For a plan-only request, prepare the plan and stop before implementation. A request to research or plan does not authorize code changes.
-- For a request to plan and implement, or to execute an already approved plan, record the existing authorization and continue through the authorized work. Do not require a second approval merely because a plan file was created or this skill was loaded.
-- Do not select this skill solely because an implementation spans many files or needs research. Use an ordinary working plan within the existing task when that is sufficient.
+- For a planning-only objective, produce and validate the plan directory and stop before editing project implementation files. Researching or planning does not authorize code changes.
+- For an already authorized plan-and-implement or execute-existing-plan objective, record the existing authorization in `plan.md` and continue through the authorized scope without asking for a second approval gate.
+- Do not activate a planning-only gate merely because an implementation spans many files or needs codebase exploration. Use a lightweight in-task working plan when no saved plan artifact is desired.
 
 During a planning-only phase:
 
-- Do not edit implementation files, delete files, change settings, stage commits, install packages, start write-oriented scripts, or run commands with side effects while in plan mode.
-- Use read-only inspection: read files, search code, inspect diagnostics, check existing terminal state, review documentation, and ask focused questions.
-- Create and update planning artifacts only: the required Markdown plan file and `$grill-me`'s Q&A log and planning-ready outcome files when `$grill-me` is invoked.
-- Treat the plan as an editable file. If the user edits it directly, reread it before changing the plan or building from it.
-- Treat user changes and dirty working trees as user-owned. Plan around them; do not revert or normalize them.
-- If no plan deliverable is requested and the task is already authorized, proceed with the task without introducing a planning-only phase.
+- Write only inside the active plan directory (`<plan-dir>/`) and `$grill-me` session/outcome artifacts. Do not edit project implementation files, delete files, modify settings, install packages, run write-oriented scripts, or mutate Git state.
+- Use read-only inspection: read files, search code, inspect diagnostics, inspect Git status/diffs without mutating state, review documentation, and ask focused questions.
+- Treat the plan directory as live user-editable documentation. Re-read `plan.md` and affected companion files from disk whenever the user edits them or before starting execution.
+- Treat dirty working trees and existing edits as user-owned; plan around them rather than reverting or normalizing them.
 
-## Planning Workflow
+## Quick Start
 
-1. Create or reuse the Markdown plan file immediately, then cite its path.
-2. Research the codebase, docs, diagnostics, and relevant conventions with read-only tools.
-3. Update the plan with concrete file paths, code references, discovered constraints, and unresolved questions.
-4. Ask focused clarifying questions when requirements would change the plan. After each answer, update the plan file before moving on.
-5. Maintain `Plan Todos` as editable checklist items. Include dependencies, selected todos, and enough detail for another agent to build from the plan.
-6. Pressure-test meaningful assumptions and failure modes against available evidence. Invoke `$grill-me` when the user requests an interview or unresolved user decisions benefit from one; complexity alone does not require a new question loop. Store pointers to its finalized transcript and outcome when used.
-7. Mark the plan ready to build only when blocking questions are resolved, the todos are concrete, and validation is named. Otherwise keep it draft and identify the exact blocker.
-8. Run the artifact check and fix any missing section or placeholder before handoff or execution.
-9. For planning-only work, deliver the concrete plan and request implementation approval only if that is the requested handoff. If execution is already authorized, record its scope and proceed without another approval question. Chat or platform-plan output summarizes and links the file.
-10. Build from the plan within the authorized scope. If the user approves only selected todos, execute only those items.
-
-## Grill-Me Pressure Test
-
-Use `$grill-me` the way `$split-commits` uses `$git-commit`: delegate the specialized step instead of recreating it.
-
-- Use `$grill-me` for an explicitly requested interview or material unresolved decisions that require the user's judgment. First resolve what the repository and existing conversation already establish.
-- Skip the interview when evidence, settled decisions, or reasonable in-scope assumptions resolve the plan. If `$grill-me` is unavailable and was not explicitly requested, perform the needed analysis directly.
-- Let `$grill-me` ask one logged question at a time and follow its logging/finalization rules. Do not ask ad hoc pressure-test questions and then log them later.
-- Treat `$grill-me`'s transcript and planning-ready outcome as planning artifacts allowed before implementation approval.
-- After `$grill-me` finalizes, write links to the transcript and outcome paths in the plan. Include only a terse status or one-line summary in the plan; do not paste the full outcome content because it may be large.
-
-## Plan Artifact Rules
-
-The Markdown plan file is the required editable planning artifact.
-
-- Do not use the platform plan or chat message as the only approval artifact. Those may summarize the plan, but they do not replace the file.
-- Skip the plan file only when the user explicitly says not to write one or the environment cannot write files. In that case, say why no plan file was written.
-- If the user provides a path, use it. Otherwise reuse the repository's existing plan location or template. If none exists, use `docs/plans/<YYYY-MM-DD>-<short-topic>.md`.
-- Keep planning artifacts as the only allowed writes in plan mode. Creating parent directories for a requested plan file or `$grill-me` log/output is allowed only when needed for those artifacts.
-- Include status, summary, clarifying questions, file/code references, plan todos, build instructions, validation, risks, and approval state.
-- Use Markdown checkboxes for todos. Keep them editable and stable enough that selected todos can be handed to a new execution pass.
-- Record draft/completion status separately from authorization. Use `Draft - awaiting approval` only when implementation approval is actually pending; otherwise record the existing authorization and selected todos in the approval fields. The helper's initial draft text is a placeholder for that state, not a new permission requirement.
-- If the plan changes after feedback, update the artifact. Seek renewed approval only for work outside the existing authorization or an unresolved decision that materially changes the outcome.
-- In the chat response, summarize the plan briefly and provide the plan file path.
-
-### Plan Artifact Helper
-
-Use `scripts/plan_artifact.py` to lower the chance of forgetting the file.
-
-Resolve the helper:
+Resolve `scripts/plan_artifact.py` from the workspace copy first, then installed skill locations:
 
 ```bash
 workspace_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -77,7 +51,9 @@ helper=""
 for candidate in \
   "$workspace_root/skills/plan-mode/scripts/plan_artifact.py" \
   "$HOME/.agents/skills/plan-mode/scripts/plan_artifact.py" \
-  "$HOME/.codex/skills/plan-mode/scripts/plan_artifact.py"
+  "$HOME/.codex/skills/plan-mode/scripts/plan_artifact.py" \
+  "$HOME/.gemini/config/skills/plan-mode/scripts/plan_artifact.py" \
+  "$HOME/.claude/skills/plan-mode/scripts/plan_artifact.py"
 do
   if [ -f "$candidate" ]; then
     helper="$candidate"
@@ -87,62 +63,99 @@ done
 [ -n "$helper" ] || { echo "plan_artifact.py not found" >&2; exit 1; }
 ```
 
-Create a draft plan file before final approval:
+Initialize a directory-backed plan workspace (creates `docs/plans/<YYYY-MM-DD>-<slug>/plan.md` with zero empty companion files):
 
 ```bash
-plan_file="$(python3 "$helper" init --workspace "$workspace_root" --title "<plan title>")"
+plan_file="$(python3 -B "$helper" init --workspace "$workspace_root" --title "<plan title>")"
+plan_dir="$(dirname "$plan_file")"
 ```
 
-If the user gave a path:
+Add modular companion documents strictly on demand as complexity grows:
 
 ```bash
-plan_file="$(python3 "$helper" init --workspace "$workspace_root" --title "<plan title>" --path "<path>" --reuse-existing)"
+python3 -B "$helper" add "$plan_dir" --kind research
+python3 -B "$helper" add "$plan_dir" --kind design
+python3 -B "$helper" add "$plan_dir" --kind task --slug "<shard-slug>" --title "<shard title>"
 ```
 
-After filling the plan file, verify it before asking for approval:
+Validate the entire plan directory before handoff or execution:
 
 ```bash
-python3 "$helper" check "$plan_file"
+python3 -B "$helper" check "$plan_dir"
 ```
 
-If the check fails because required sections or placeholders remain, update the plan file and rerun the check. Do not ask for implementation approval until the check passes or until you explicitly report why it cannot pass.
+## Utility Scripts
 
-## Clarification Rules
+`scripts/plan_artifact.py` is a zero-dependency Python 3 CLI with four subcommands. Every subcommand supports an optional `--output <json-path>` flag to persist structured JSON output to disk while keeping stdout concise.
 
-Ask questions early when the answer changes the plan.
+- **`init`**: Creates `<plan-root>/<YYYY-MM-DD>-<slug>/plan.md` (reusing an existing `docs/plans/`, `plans/`, or `.codex/plans/` container, defaulting to `docs/plans/`).
+  - Supports `--workspace`, `--title` (required), `--slug`, `--path`, `--date`, `--status`, `--reuse-existing`, `--force`, and `--output`.
+  - Passing `--path <dir>` or `--path <dir>/plan.md` uses directory mode. Passing an explicit non-`plan.md` Markdown file path (such as `--path docs/plans/note.md`) preserves legacy single-file compatibility.
+- **`add`**: Scaffolds a modular companion document inside `<plan-dir>` and idempotently registers its relative link in `plan.md` under `## Plan Artifacts`.
+  - `--kind research` -> `<plan-dir>/research.md`
+  - `--kind design` -> `<plan-dir>/design.md`
+  - `--kind decisions` -> `<plan-dir>/decisions.md`
+  - `--kind task --slug <shard-slug> [--title <title>]` -> `<plan-dir>/tasks/<shard-slug>.md`
+  - `--kind grill-outcome --from <outcome.md> [--transcript <session.md>] [--archive-transcript]` -> archives/links a finalized `$grill-me` outcome in `<plan-dir>/grill-me/` and updates both `## Plan Artifacts` and `## Grill-Me Outcome`.
+  - Rejects legacy single-file plans with a clear error message.
+- **`status`**: Reports plan mode (`directory` or `single-file`), readiness, approval state, aggregated todo counts across `plan.md` and `tasks/*.md`, and any unindexed files. Pass `--output <json-path>` when resuming or orchestrating shards programmatically.
+- **`check`**: Pre-handoff quality gate validating required headings in `plan.md` and known companion files, zero remaining placeholders (`TBD`, `TODO`, `PLACEHOLDER`, `[fill...]`) outside fenced/inline code blocks, valid relative Markdown links (with `## Plan Artifacts` links bounded inside `<plan-dir>`), no unresolved `<<PENDING_ANSWER_...>>` markers in colocated `grill-me/session-*.md` files, and zero unindexed orphan `.md` files in `<plan-dir>`.
 
-- Ask at most one or two critical questions at a time.
-- Use structured choices when the environment provides a question or clarification tool.
-- Apply a sensible, low-risk default within scope when one exists and record material assumptions. Keep independent authorized work moving while a blocking decision is pending.
-- Do not ask about trivia that can be answered by reading the codebase or existing docs.
+## Planning Workflow
 
-## Research Rules
+1. Resolve the phase (planning-only vs authorized plan-and-build) and initialize or reuse `<plan-dir>/plan.md` immediately, then cite its path.
+2. Perform proportionate read-only research across the codebase, docs, diagnostics, and local conventions.
+3. Keep `plan.md` concise and reviewable: record high-signal summary, code references, top-level `Plan Todos`, validation commands, risks, and accurate approval/authorization state.
+4. Scale the directory progressively via `plan_artifact.py add` only when content justifies separation:
+   - Offload deep codebase traces and constraints into `research.md`.
+   - Offload schemas, API contracts, Mermaid architecture diagrams, and migration steps into `design.md`.
+   - Offload tradeoff comparisons and rejected alternatives into `decisions.md`.
+   - Split multi-phase or parallelizable implementation slices into `tasks/<shard-slug>.md`.
+5. Ask focused clarification questions when unresolved decisions would materially alter the plan, and update `plan.md` (and `decisions.md` if present) immediately after each answer.
+6. Pressure-test key assumptions and failure modes against repository evidence. Delegate to `$grill-me` when a structured interview is requested or material user decisions remain unresolved.
+7. Mark `Ready to build: Yes` only when blocking questions are resolved, todos/shards are concrete, and validation commands are named. Otherwise keep `Draft` and state the exact blocker.
+8. Run `python3 -B "$helper" check "$plan_dir"` and resolve every reported heading, placeholder, link, or indexing failure before handoff or execution.
+9. For planning-only work, summarize the plan concisely in chat and link `<plan-dir>/plan.md` (plus key companions). For already authorized work, record the scope and proceed without asking for a redundant approval round.
+10. Execute within the authorized todo or shard scope and verify against the promised checks.
 
-Keep research proportional to risk.
+## Plan Directory Rules
 
-- For small tasks, read the directly relevant files and stop.
-- For large codebases, use read-only subagents or semantic search to map ownership boundaries, routes, data contracts, and verification surfaces.
-- If using subagents, give each one a bounded read-only objective and ask for paths, evidence, blockers, and residual risks.
-- Avoid redoing a delegated investigation in the foreground unless the result is blocking and unavailable.
+- Treat `<plan-dir>/plan.md` as the durable source of truth; chat messages or platform plan mirrors summarize and link it rather than replacing it.
+- Skip creating a plan directory only when disk writes are explicitly declined or impossible, and explain why.
+- Never pre-create empty companion files. A simple plan directory contains only `plan.md`.
+- Keep every companion `.md` file inside `<plan-dir>` indexed under `## Plan Artifacts` in `plan.md`.
+- Record draft/readiness status separately from user authorization. Update initial template status text to reflect actual authorization instead of treating placeholder draft wording as a new approval gate.
 
-## Plan Structure
+## Grill-Me Pressure Test
 
-Make the plan easy to accept or reject.
+Delegate structured interrogation to `$grill-me` rather than inventing an unlogged question loop:
 
-- Name the files or modules likely to change, with code references when useful.
-- Keep a live todo checklist that can be edited, selected, and built from.
-- Include build notes that say how to execute the plan after approval.
-- Include validation commands and any expected non-goals.
-- Call out tradeoffs only when they affect the chosen approach.
-- Include concise code snippets only when they clarify a non-obvious target.
-- Use Mermaid diagrams inside the plan when they reduce ambiguity.
-- Resolve blocking questions before marking the plan ready to build. If they cannot be resolved, deliver the completed research and name the exact blocked decision without implying approval or readiness.
+- Invoke `$grill-me` when a structured interview is desired or unresolved high-leverage user decisions need deep questioning. Resolve repository-answerable questions locally first.
+- When running `$grill-me` inside an active plan directory, pass `--workspace "$workspace_root" --dir "$plan_dir/grill-me"` to `grill_log.py` so the transcript and finalized outcome land directly inside `<plan-dir>/grill-me/`.
+- After finalization (or when incorporating an earlier `$grill-me` session from `tmp/grill-me/`), run:
+  ```bash
+  python3 -B "$helper" add "$plan_dir" --kind grill-outcome --from "<outcome-path>" --transcript "<transcript-path>" --summary "<one-line conclusion>"
+  ```
+- Keep only links and a terse one-line summary in `plan.md`; never paste the full transcript or large outcome body inline.
+
+## Clarification And Research Rules
+
+- Ask at most one or two critical questions at a time, using structured choices with a recommended default when available.
+- Do not ask about details already established in the codebase, repository instructions, or prior conversation.
+- Scale research to risk: read directly relevant files for small changes; use bounded read-only subagents with disjoint scopes for large multi-subsystem investigations while retaining parent ownership of synthesis.
 
 ## Handoff To Execution
 
-After approval, build from the plan file.
+- Re-read the latest user instructions, `<plan-dir>/plan.md`, and any target `tasks/<shard>.md` files from disk before modifying project files.
+- Execute only approved todos or shards; leave unselected todos untouched.
+- When delegating shards to subagents or `$multitask-coordinator`, pass each worker only `plan.md` plus its assigned `tasks/<shard>.md` (and relevant sections of `design.md`) to avoid context bloat.
+- Update `plan.md` or the active shard for evidence-backed in-scope adjustments; pause only dependent work when a new product decision or scope expansion requires user input.
+- Run the validations recorded in `plan.md` and completed `tasks/*.md` shards alongside required repository checks, reporting any check that could not run.
 
-- Re-read the latest user message and the plan file before acting, especially after a long pause or context transition.
-- Execute only approved todos. If the user selected a subset, leave the other plan todos untouched.
-- Keep edits scoped to the authorized outcome. Update the plan for evidence-backed implementation adjustments within that scope; pause only the affected work when a new product decision, scope expansion, or missing authority requires user input.
-- Run the validation promised in the plan and required repository checks, or explain why a check could not run. Choose checks for affected behavior and contracts; repeat or broaden them only for a new change, failure, or unresolved risk.
+## Common Mistakes
+
+- **Pre-creating empty companion files**: Do not scaffold `research.md`, `design.md`, `decisions.md`, or `tasks/` upfront when `plan.md` alone is sufficient.
+- **Bloating `plan.md` with raw research dumps**: Keep `plan.md` scannable for approval and move lengthy traces or schemas into `research.md` or `design.md`.
+- **Leaving orphan `.md` files unindexed**: Every companion file created in `<plan-dir>` must be linked from `plan.md`; always verify with `plan_artifact.py check`.
+- **Relying on ephemeral `tmp/grill-me/` outcomes**: Colocate new `$grill-me` runs with `--dir "$plan_dir/grill-me"` or archive external outcomes with `add --kind grill-outcome --from ...`.
+- **Mutating project files during planning-only work**: Keep all planning-phase writes strictly inside `<plan-dir>/` and `$grill-me` artifacts.
