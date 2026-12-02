@@ -40,7 +40,7 @@ Official and free, with a default of 10,000 quota units per project per day. A f
 1. Open https://console.cloud.google.com/, sign in with a Google account, and create a project from the top bar (any name, e.g. youtube-analysis).
 2. Left menu: APIs & Services → Library → search **YouTube Data API v3** → Enable.
 3. APIs & Services → Credentials → Create credentials → **API key**.
-4. Recommended: Edit API key → API restrictions → Restrict key → tick only YouTube Data API v3. Leave Application restrictions at None, because script calls cannot pass a website-referrer restriction.
+4. Strongly recommended (essential when using AI agents or third-party harnesses): Edit API key → API restrictions → Restrict key → tick **only** YouTube Data API v3 so the key cannot access any other Google Cloud service. Leave Application restrictions at None, because script calls cannot pass a website-referrer restriction.
 5. Copy the key and store it as described in the next section.
 
 No credit card and no OAuth consent screen are needed. An API key reads public data only; private data such as audience demographics, retention curves and traffic sources needs the channel owner's authorization (see "Data neither source can reach" in `data-sources.md`).

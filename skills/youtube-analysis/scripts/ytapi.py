@@ -77,11 +77,12 @@ class Client:
         self.key, self.timeout, self.quota_used = key, timeout, 0
 
     def get(self, endpoint: str, **params) -> dict:
-        params["key"] = self.key
-        url = API + endpoint + "?" + urllib.parse.urlencode(params)
+        qs = urllib.parse.urlencode(params)
+        url = API + endpoint + (f"?{qs}" if qs else "")
+        req = urllib.request.Request(url, headers={"X-Goog-Api-Key": self.key})
         self.quota_used += QUOTA_COST.get(endpoint, 1)
         try:
-            with urllib.request.urlopen(url, timeout=self.timeout) as r:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             try:
