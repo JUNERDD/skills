@@ -4,6 +4,14 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.25] - 2026-12-02
+
+### Changed
+
+- thermobot absorbs the review side of reduce-reinvention: reuse lenses (incumbent search, duplicate classification, divergence test, remedies) and the reinvention audit script with a diff-focused --focus mode.
+- plan-mode searches the repository, standard library, and declared dependencies before a todo builds something new, and records the reuse decision.
+- Removed the reduce-reinvention skill.
+
 ## [0.2.24] - 2026-12-02
 
 ### Changed
