@@ -64,6 +64,8 @@ The marker records the run ID, creator, workspace, creation time, cleanup owner,
 
 Pass each worker only the exact memory files relevant to its contract, with read/write authority stated explicitly. Do not inject the whole run root by default.
 
+Do not pass run-root paths to a durable sub-task: it may outlive the run root or run where that path is unreachable. Copy the accepted content it needs into its brief instead, so the cleanup gate never waits on a separate session.
+
 ## Content Rules
 
 Store only compact coordination state:

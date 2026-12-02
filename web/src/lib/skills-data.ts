@@ -491,14 +491,15 @@ export const SKILLS: SkillDetail[] = [
     slug: "multitask-coordinator",
     title: "multitask-coordinator",
     category: "Agent coordination",
-    blurb: "Coordinate multi-step work through hierarchical task and decision ownership.",
+    blurb: "Coordinate multi-step work across subagents and sub-task sessions with hierarchical task and decision ownership.",
     lead:
-      "A hierarchical coordinator that assigns task, decision, and write ownership, preserves worker context, routes conflicts, and verifies the integrated result.",
+      "A hierarchical coordinator that assigns task, decision, and write ownership, runs each node locally, as a subagent, or as a durable sub-task session, preserves worker context, routes conflicts, and verifies the integrated result.",
     overview:
-      "Use this skill for non-trivial multi-step work that needs coordinated parallel or dependent workstreams. After explicit invocation, the root parent builds a task and decision graph, assigns one owner per material decision domain and write boundary, appoints bounded subplanners only for independently decomposable subtrees, uses owned single-writer ephemeral documents when hierarchy or context handoffs need shared memory, schedules ready work event by event, routes conflicts, and retains final integration and cleanup ownership. Invocation is explicit-only: a user must invoke `$multitask-coordinator`; matching prompts do not activate it automatically.",
+      "Use this skill for non-trivial multi-step work that needs coordinated parallel or dependent workstreams, or to hand a self-contained piece of work off to its own session. After explicit invocation, the root parent builds a task and decision graph, assigns one owner per material decision domain and write boundary, picks a local, subagent, or durable sub-task substrate per node, writes self-contained briefs for user-requested sub-task sessions, appoints bounded subplanners only for independently decomposable subtrees, uses owned single-writer ephemeral documents when hierarchy or context handoffs need shared memory, schedules ready work event by event, routes conflicts, and retains final integration and cleanup ownership. Invocation is explicit-only: a user must invoke `$multitask-coordinator`; matching prompts do not activate it automatically.",
     bestFor: [
       "Coordinating parallel and dependent work through an explicit task and decision graph.",
       "Delegating exclusive decision domains to recursive subplanners with bounded capacity and scope.",
+      "Handing self-contained work off to durable sub-task sessions with complete briefs, isolated branches, and user-held merge gates.",
       "Sharing accepted decisions and handoffs through owned, single-writer ephemeral documents when needed.",
       "Preventing decision split-brain, stale contracts, and overlapping writes in large repositories or migrations.",
       "Keeping healthy workers uninterrupted while accepted results unlock dependent work.",
@@ -507,7 +508,8 @@ export const SKILLS: SkillDetail[] = [
     workflow: [
       "Frame the root specification within existing authorization, then read applicable rules and dirty state before dispatching writers.",
       "Map affected existing capabilities and their interactions into root acceptance before freezing contracts; explore unresolved boundaries without assuming a mode split or ownership change.",
-      "Build a task and decision graph with dependencies, owners, stable inputs, scopes, evidence, and acceptance criteria.",
+      "Build a task and decision graph with dependencies, owners, execution substrates, stable inputs, scopes, evidence, and acceptance criteria.",
+      "Keep nodes whose results the run needs local or in subagents; start a durable sub-task session only for user-requested work with its own deliverable, after checking its premise and choosing an isolated workspace on a base that contains its inputs.",
       "Use an owned run directory inside a shared container for temporary memory when needed, respecting any explicitly designated run path and retention policy.",
       "Keep small or tightly coupled work with the current planner; appoint a subplanner only for an exclusive decomposable subtree.",
       "Bind workers to accepted decision and contract versions, then dispatch useful ready work within ownership, isolation, and integration capacity.",
@@ -520,6 +522,7 @@ export const SKILLS: SkillDetail[] = [
       "A task and decision graph with explicit hierarchy, dependencies, decision owners, and write boundaries.",
       "An optional marker-owned ephemeral memory root with exact paths and one writer per document.",
       "Subplanner and worker contracts with delegation authority, stable inputs, scope, evidence, and validation.",
+      "Self-contained durable sub-task briefs carrying frozen decisions, boundaries, done criteria, checks, and the expected report.",
       "An evidence-backed synthesis of accepted work, routed conflicts, stale inputs, blockers, residual risks, and final verification.",
     ],
     guardrails: [
@@ -530,6 +533,7 @@ export const SKILLS: SkillDetail[] = [
       "Do not scan for, broadly inject, concurrently edit, or unsafely delete ephemeral shared-memory documents.",
       "Preserve healthy workers except under defined intervention conditions, including failures, conflicts, timeouts, safety risks, superseding instructions, or resource limits.",
       "Do not accept worker output as fact without reviewing changed files, artifacts, command output, or other concrete evidence.",
+      "Do not start a durable sub-task session the user did not ask for, and merge, stop, or archive one only on the user's go-ahead.",
     ],
     entryPoints: [
       {
@@ -541,6 +545,11 @@ export const SKILLS: SkillDetail[] = [
         label: "Ephemeral shared memory",
         path: "skills/multitask-coordinator/references/ephemeral-shared-memory.md",
         description: "Placement, ownership, content, retention, and safe cleanup rules for disk-backed coordination memory.",
+      },
+      {
+        label: "Durable sub-tasks",
+        path: "skills/multitask-coordinator/references/durable-subtasks.md",
+        description: "When to run a node as its own session, plus premise checks, brief contents, workspace and base choice, coordination, and merge gates.",
       },
       {
         label: "Scheduler audit",

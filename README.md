@@ -36,7 +36,7 @@ If you are deciding what to install, start here:
 - [`git-commit`](#git-commit) - draft a Conventional Commit message from the staged diff
 - [`mr`](#mr) - use and maintain the Git MR/PR helper CLI
 - [`split-commits`](#split-commits) - split a mixed working tree into focused local commits
-- [`multitask-coordinator`](#multitask-coordinator) - coordinate multi-step work with hierarchical task and decision ownership
+- [`multitask-coordinator`](#multitask-coordinator) - coordinate multi-step work across subagents and sub-task sessions with hierarchical task and decision ownership
 - [`plan-mode`](#plan-mode) - create editable implementation plans within the requested scope
 - [`debug`](#debug) - batch broad first-pass breakpoints, then prove, repair, and verify runtime bugs
 - [`bugbot`](#bugbot) - persist introduced-bug reports, then recognize report-repair intent
@@ -348,9 +348,11 @@ Key entry points:
 
 ### `multitask-coordinator`
 
-[`skills/multitask-coordinator/`](./skills/multitask-coordinator/) coordinates non-trivial multi-step work with hierarchical, dependency-aware subagent scheduling. The root parent builds a task and decision graph, assigns one owner per decision domain and write boundary, delegates exclusive subtrees to subplanners when justified, materializes owned ephemeral shared memory when hierarchy or context handoffs require it, dispatches ready work event by event, routes conflicts, and integrates evidence into a verified result. Before freezing implementation contracts, it maps affected existing capabilities and their interaction with the addition into root acceptance. Integration checks meaningful coexistence and handoff scenarios, keeping visual, local-interaction, and end-to-end evidence distinct. Invocation is explicit-only: a user must invoke `$multitask-coordinator`; matching prompts do not activate it automatically.
+[`skills/multitask-coordinator/`](./skills/multitask-coordinator/) coordinates non-trivial multi-step work with hierarchical, dependency-aware scheduling across subagents and durable sub-task sessions. The root parent builds a task and decision graph, assigns one owner per decision domain and write boundary, runs each node locally, as a subagent, or as a durable sub-task, delegates exclusive subtrees to subplanners when justified, materializes owned ephemeral shared memory when hierarchy or context handoffs require it, dispatches ready work event by event, routes conflicts, and integrates evidence into a verified result. Before freezing implementation contracts, it maps affected existing capabilities and their interaction with the addition into root acceptance. Integration checks meaningful coexistence and handoff scenarios, keeping visual, local-interaction, and end-to-end evidence distinct. Invocation is explicit-only: a user must invoke `$multitask-coordinator`; matching prompts do not activate it automatically.
 
 Workers resolve routine, reversible details within accepted contracts and existing authorization. Shared memory separates the shared container from the owned run directory and keeps consumed versions readable. Before retrying a failed writer, the parent reviews partial changes and supplies a recovery baseline. Validation finishes after required and risk-matched checks pass, unless new changes, failures, or unresolved concerns justify more.
+
+Durable sub-tasks are separate sessions for user-requested work that has its own deliverable and may outlive the run. The coordinator checks the premise, writes a self-contained brief that carries frozen decisions, boundaries, done criteria, and the report format, and picks an isolated workspace on a base that contains the work it builds on. It treats the returned report as a claim and merges or archives the session only on the user's go-ahead. A request to hand one piece off to its own session runs as a one-node graph without subplanner or shared-memory machinery.
 
 Install:
 
@@ -362,6 +364,7 @@ Best for:
 
 - coordinating parallel and dependent work through an explicit task and decision graph
 - delegating independently decomposable decision domains to bounded recursive subplanners
+- handing self-contained work off to durable sub-task sessions with complete briefs, isolated branches, and user-held merge gates
 - sharing accepted decisions and handoffs through owned, single-writer ephemeral documents when needed
 - preventing decision split-brain, stale contracts, and overlapping writes in large or dirty repositories
 - preserving healthy workers while accepted results unlock dependent work, with defined intervention conditions for failures, conflicts, or superseding instructions
@@ -371,6 +374,7 @@ Key entry points:
 
 - Workflow and guardrails: [`skills/multitask-coordinator/SKILL.md`](./skills/multitask-coordinator/SKILL.md)
 - Ephemeral shared memory: [`skills/multitask-coordinator/references/ephemeral-shared-memory.md`](./skills/multitask-coordinator/references/ephemeral-shared-memory.md)
+- Durable sub-tasks: [`skills/multitask-coordinator/references/durable-subtasks.md`](./skills/multitask-coordinator/references/durable-subtasks.md)
 - Scheduler audit: [`skills/multitask-coordinator/references/scheduler-audit.md`](./skills/multitask-coordinator/references/scheduler-audit.md)
 - Optional runtime metadata: [`skills/multitask-coordinator/agents/openai.yaml`](./skills/multitask-coordinator/agents/openai.yaml)
 
@@ -908,6 +912,7 @@ When you add more skills later:
     │   ├── agents/
     │   │   └── openai.yaml
     │   └── references/
+    │       ├── durable-subtasks.md
     │       ├── ephemeral-shared-memory.md
     │       └── scheduler-audit.md
     ├── receiving-code-review/
