@@ -30,7 +30,7 @@ When these no longer line up, treat the mismatch as a lead even before any runti
 ### Parallel Wheel
 
 - **When relevant:** the change adds a helper, wrapper, hook, service, serializer, validator, adapter, or store.
-- **What to trace:** whether an incumbent already owns the concern. Compare the two side by side and name the overlapping ownership. A new unit that owns a materially different boundary is not a duplicate.
+- **What to trace:** whether an incumbent already owns the concern. Compare the two side by side and name the overlapping ownership. A new unit that owns a materially different boundary is not a duplicate. [reuse-lenses.md](reuse-lenses.md) covers how to find the incumbent (including declared dependencies and the standard library), classify the duplicate, test whether divergence is justified, and choose a remedy.
 
 ### Hardcoded Special Case
 
@@ -72,6 +72,6 @@ The fix phase treats shortcut findings as claims about ownership. Verify the cur
 
 - **Impossible-state fallback:** repair the owner or make the contract change explicit first. Deleting the fallback alone is not a fix while the invalid state can still be produced upstream, and a fallback that guards a real external, legacy, or compatibility boundary stays.
 - **Root-cause masking:** repair or re-own the source, then remove the symptom patch. Do not answer one local patch with a second patch earlier in the flow unless that earlier layer truly owns the invariant.
-- **Parallel wheel:** reuse or extend the incumbent while it still owns the concern. When the new unit is the better owner, migrate callers and retire the old one within approved scope; when that migration would cross an unapproved package or layer boundary, carry the finding forward instead of leaving two sources of truth half-migrated.
+- **Parallel wheel:** reuse or extend the incumbent while it still owns the concern, choosing among the remedies in [reuse-lenses.md](reuse-lenses.md#remedies). When the new unit is the better owner, migrate callers and retire the old one within approved scope; when that migration would cross an unapproved package or layer boundary, carry the finding forward instead of leaving two sources of truth half-migrated.
 - **Hardcoded special case, boundary bypass, temporal coupling, fix-up flows:** route the case through the general model, shared boundary, or lifecycle owner. When that owner sits across an unapproved boundary, carry the finding forward rather than adding a wrong-layer workaround.
 - **Intentional exceptions are protected.** When a selected finding or its repair touches an `Intentional exception` row, confirm its scope, owner, and exit trigger against its source and leave the code alone when they hold. Challenge it only when intent is unclear, it has grown beyond its scope, or its exit trigger has passed. Never refactor an exception away just to silence the report.

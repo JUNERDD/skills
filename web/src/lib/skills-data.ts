@@ -115,80 +115,6 @@ export const SKILLS: SkillDetail[] = [
     ],
   },
   {
-    slug: "reduce-reinvention",
-    title: "reduce-reinvention",
-    category: "Reuse strategy",
-    blurb: "Find duplicated effort and guide reuse-first consolidation.",
-    lead:
-      "A reuse-first workflow for discovering existing assets, deciding whether to adopt or consolidate, and documenting justified divergence.",
-    overview:
-      "Use this skill when teams are duplicating code, libraries, services, templates, docs, platform workflows, or architecture decisions. It combines discovery, duplicate classification, build-vs-reuse scoring, migration planning, and catalog scripts. Audit and planning requests return evidence and recommendations; consolidation, catalogs, and ongoing governance follow the requested delivery scope.",
-    bestFor: [
-      "Auditing duplicated implementations, overlapping services, repeated templates, or abandoned forks.",
-      "Deciding whether to adopt, adapt, wrap, extract, consolidate, sunset, or justify divergence.",
-      "Creating reusable-asset catalogs, ADR/RFC records, migration plans, golden paths, and governance notes.",
-    ],
-    workflow: [
-      "Frame the duplicated capability, affected owners, target outcome, constraints, and requested depth.",
-      "Search local code, docs, manifests, design systems, service catalogs, ADRs, tickets, and conventions before proposing new work.",
-      "Classify duplicate candidates by exact copy, near clone, shared business rule, overlapping service, template duplication, abandoned fork, or justified divergence.",
-      "Score reuse against fitness, ownership, maintenance, security, compatibility, migration cost, and future evolution.",
-      "Recommend an intervention; add shared assets, catalog guidance, and ongoing metrics only when that delivery work is in scope.",
-    ],
-    outputs: [
-      "Evidence with file paths, symbols, package or service names, docs, search terms, owners, consumers, and confidence.",
-      "A recommendation with cost, risk, migration effort, security or license concerns, and compatibility notes.",
-      "Next actions, owners, acceptance criteria, and a metric that proves duplicated effort decreased.",
-    ],
-    guardrails: [
-      "Do not eliminate duplication solely because code looks alike; verify domain knowledge, change cadence, and future evolution.",
-      "Do not create shared libraries, platform services, or golden paths without accountable ownership, examples, versioning, and support expectations.",
-      "Do not rely only on automated clone detection; combine script output with code review, domain context, ownership data, and usage evidence.",
-    ],
-    entryPoints: [
-      {
-        label: "Workflow",
-        path: "skills/reduce-reinvention/SKILL.md",
-        description: "Reuse-first audit workflow, recommendations, and guardrails.",
-      },
-      {
-        label: "Reuse playbook",
-        path: "skills/reduce-reinvention/references/reuse-playbook.md",
-        description: "End-to-end model for making reuse discoverable and maintainable.",
-      },
-      {
-        label: "Audit checklist",
-        path: "skills/reduce-reinvention/references/audit-checklist.md",
-        description: "Search tactics and evidence-gathering prompts for reinvention audits.",
-      },
-      {
-        label: "Decision matrix",
-        path: "skills/reduce-reinvention/references/decision-matrix.md",
-        description: "Build-vs-reuse scoring and recommendation rules.",
-      },
-      {
-        label: "Templates",
-        path: "skills/reduce-reinvention/references/templates.md",
-        description: "Ready-to-fill audit, ADR/RFC, catalog, migration, and exception templates.",
-      },
-      {
-        label: "Reinvention audit",
-        path: "skills/reduce-reinvention/scripts/reinvention_audit.py",
-        description: "Repository scanner for duplicate-code and reinvention signals.",
-      },
-      {
-        label: "Reuse catalog",
-        path: "skills/reduce-reinvention/scripts/reuse_catalog.py",
-        description: "Lightweight reusable-asset inventory generator.",
-      },
-      {
-        label: "Runtime metadata",
-        path: "skills/reduce-reinvention/agents/openai.yaml",
-        description: "Optional agent runtime metadata for this skill.",
-      },
-    ],
-  },
-  {
     slug: "composable-components",
     title: "composable-components",
     category: "Component architecture",
@@ -571,17 +497,18 @@ export const SKILLS: SkillDetail[] = [
     lead:
       "A directory-first planning workflow with a concise plan.md entrypoint, progressive companion specs and task shards, and automated directory validation.",
     overview:
-      "Use this skill when the desired deliverable or phase is an inspectable, editable plan workspace, architecture and tradeoff synthesis, or structured build handoff. It initializes a plan directory (`docs/plans/<YYYY-MM-DD>-<slug>/plan.md`) with zero empty boilerplate, scales progressively on demand into `research.md`, `design.md`, `decisions.md`, `tasks/<shard>.md`, and `grill-me/`, and validates headings, placeholders, relative links, and artifact indexing before handoff. Planning-only requests stop before implementation; plan-and-build requests continue within existing authorization without introducing a redundant approval gate.",
+      "Use this skill when the desired deliverable or phase is an inspectable, editable plan workspace, architecture and tradeoff synthesis, or structured build handoff. It initializes a plan directory (`docs/plans/<YYYY-MM-DD>-<slug>/plan.md`) with zero empty boilerplate, scales progressively on demand into `research.md`, `design.md`, `decisions.md`, `tasks/<shard>.md`, and `grill-me/`, and validates headings, placeholders, relative links, and artifact indexing before handoff. Before a todo introduces something new, research searches the repository, standard library, and declared dependencies by concept and records the reuse decision, which takes over the planning side of the former `reduce-reinvention` skill. Planning-only requests stop before implementation; plan-and-build requests continue within existing authorization without introducing a redundant approval gate.",
     bestFor: [
       "Planning multi-file implementation, architecture, routing, data-flow, or tradeoff-heavy work in a self-contained plan directory.",
       "Keeping `plan.md` concise for review while offloading deep traces (`research.md`), contracts/diagrams (`design.md`), and tradeoffs (`decisions.md`) on demand.",
       "Splitting phased or parallel execution into disjoint `tasks/<shard>.md` specs for selective approval or subagent handoff.",
+      "Checking for existing code, standard-library features, or declared dependencies before a todo builds something new, and recording whether to adopt, adapt, extend, or build.",
       "Colocating `grill-me` sessions inside `<plan-dir>/grill-me/` or archiving external planning-ready outcomes into the plan workspace.",
       "Holding a strict read-only boundary around project files during planning-only work, or building approved todos and shards within existing authorization.",
     ],
     workflow: [
       "Resolve whether the phase is planning-only or already authorizes implementation, then initialize or reuse `<plan-dir>/plan.md` and cite its path.",
-      "Perform proportionate read-only research and keep `plan.md` focused on scope, code references, todos, validation, and approval state.",
+      "Perform proportionate read-only research, including a search by concept for reusable assets before any todo introduces something new, and keep `plan.md` focused on scope, code references, todos with their reuse decisions, validation, and approval state.",
       "Use `plan_artifact.py add` strictly on demand to scaffold and index `research.md`, `design.md`, `decisions.md`, or `tasks/<shard>.md` shards.",
       "Ask focused clarification questions when unresolved decisions materially change the plan, and record settled answers immediately.",
       "Pressure-test assumptions against evidence; invoke `grill-me` with `--dir <plan-dir>/grill-me` (or archive an external outcome via `add --kind grill-outcome`) when warranted.",
@@ -886,11 +813,12 @@ export const SKILLS: SkillDetail[] = [
     lead:
       "A two-phase structural quality gate: a strict persisted review, then report-scoped, behavior-preserving repair in the same skill.",
     overview:
-      "Use this skill for strict maintainability review; it replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills. Review resolves the requested scope (including branch-base resolution, snapshot identity, and notices for unreviewed commits or unstaged work outside narrower scans), sweeps a recursive candidate frontier with exhaustive caller and owner checks (marking any `Not covered` area `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses that compare where an invariant is owned with where the change absorbs it (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, write-then-fix-up flows), records bounded intentional exceptions separately, and persists every distinct finding in a unique report directory (an entry README, one file per finding, and separate ledgers kept consistent by a bundled checker); that directory is review's only write. Fix checks snapshot drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions, pushes back on stale or incorrect claims, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, and verifies behavior parity with honest direct test-coverage reporting (including `0%`) before returning a disposition ledger that accounts for every finding. A request to review and fix continues into repair once the report is persisted, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up repair intent on a Thermobot report and never auto-triggers fresh reviews on generic prompts.",
+      "Use this skill for strict maintainability review; it replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills and takes over the review side of the former `reduce-reinvention` skill. Review resolves the requested scope (including branch-base resolution, snapshot identity, and notices for unreviewed commits or unstaged work outside narrower scans), sweeps a recursive candidate frontier with exhaustive caller and owner checks (marking any `Not covered` area `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses that compare where an invariant is owned with where the change absorbs it (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, write-then-fix-up flows), applies reuse lenses (search the repository, standard library, and declared dependencies for the incumbent, optionally with a bundled diff-focused reinvention scan; classify the duplicate; keep justified divergence), records bounded intentional exceptions separately, and persists every distinct finding in a unique report directory (an entry README, one file per finding, and separate ledgers kept consistent by a bundled checker); that directory is review's only write. Fix checks snapshot drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions, pushes back on stale or incorrect claims, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, and verifies behavior parity with honest direct test-coverage reporting (including `0%`) before returning a disposition ledger that accounts for every finding. A request to review and fix continues into repair once the report is persisted, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up repair intent on a Thermobot report and never auto-triggers fresh reviews on generic prompts.",
     bestFor: [
       "Reviewing whether a diff makes the implementation more tangled, oversized, indirect, or hard to extend.",
       "Finding missed code-judo simplifications, cohesive responsibility splits, canonical-ownership moves, and clearer type boundaries.",
       "Catching hack-like shortcuts that hide a broken invariant, duplicate an existing owner, or reach around a shared boundary.",
+      "Catching code that reinvents what the repository, standard library, or declared dependencies already provide, while keeping divergence that encodes different domain knowledge.",
       "Producing a report directory that stays navigable on large reviews, then resolving all or selected findings through verified fixes, evidence-backed waivers, or carry-forward decisions.",
     ],
     workflow: [
@@ -898,6 +826,7 @@ export const SKILLS: SkillDetail[] = [
       "Inventory changed files and line counts; for >= 350-line maintained-source candidates, map responsibilities, dependency seams, and canonical owners.",
       "Seed a recursive candidate frontier from file growth, branches, helpers, abstractions, types, ownership boundaries, orchestration, tests, and duplicated blocks, then trace each candidate inward and outward across callers and owners.",
       "Apply shortcut lenses to new fallbacks, guards, retries, special cases, helpers, and boundary bypasses, separating bounded intentional exceptions from accidental shortcuts.",
+      "Apply reuse lenses to new helpers, wrappers, services, and adapters: search for the incumbent by concept (optionally with the diff-focused reinvention scan), classify any duplicate, and record justified divergence as reviewed.",
       "Add newly exposed candidates until the frontier reaches a fixed point, or mark any `Not covered` area explicitly and set the report `Incomplete`.",
       "Persist a unique report directory (README index, one file per finding, coverage and file ledgers) and confirm its consistency with the bundled checker.",
       "When repair is authorized, check snapshot drift, read only the selected findings' files, reverify them against the current invariant owner, protect bounded intentional exceptions, push back on stale or incorrect claims, apply cohesive behavior-preserving fixes without wrong-layer workarounds, verify behavior parity with honest direct test-coverage reporting (including 0%), and recommend a bounded fresh-context delta re-scan for untested stateful or concurrency refactors.",
@@ -929,6 +858,11 @@ export const SKILLS: SkillDetail[] = [
         description: "Hack-like shortcut lenses, ownership alignment, intentional exceptions, and shortcut repair rules.",
       },
       {
+        label: "Reuse lenses",
+        path: "skills/thermobot/references/reuse-lenses.md",
+        description: "Incumbent search, duplicate classification, the divergence test, severity, and reuse remedies.",
+      },
+      {
         label: "Report template",
         path: "skills/thermobot/references/report-template.md",
         description: "Report directory layout, README index, finding cards, ledgers, and consistency check.",
@@ -947,6 +881,16 @@ export const SKILLS: SkillDetail[] = [
         label: "Checker tests",
         path: "skills/thermobot/scripts/test_check_report.py",
         description: "Regression coverage for the report consistency rules.",
+      },
+      {
+        label: "Reinvention scan",
+        path: "skills/thermobot/scripts/reinvention_audit.py",
+        description: "Read-only duplicate and reinvention signal scan, narrowed to changed files with `--focus`.",
+      },
+      {
+        label: "Scan tests",
+        path: "skills/thermobot/scripts/test_reinvention_audit.py",
+        description: "Regression coverage for focus filtering and path normalization in the reinvention scan.",
       },
       {
         label: "Runtime metadata",

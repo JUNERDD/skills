@@ -3,6 +3,11 @@
 
 This is a heuristic helper: treat its output as candidates for human/agent review,
 not as proof that consolidation is correct.
+
+With one or more ``--focus`` paths (the files a review covers), the whole
+repository is still indexed, but only duplicates and signals that involve a
+focused file are reported. That turns the scan into a candidate generator for
+"does this change reinvent something the repository already has".
 """
 from __future__ import annotations
 
@@ -150,8 +155,22 @@ def extract_symbols(text: str, suffix: str) -> List[Dict[str, object]]:
     return found
 
 
+def normalize_focus(raw: str, root: Path) -> str:
+    """Return a focus path in the same repository-relative POSIX form as ``rel``."""
+    path = Path(raw)
+    if path.is_absolute():
+        try:
+            return path.resolve().relative_to(root).as_posix()
+        except ValueError:
+            return path.as_posix()
+    return os.path.normpath(raw).replace(os.sep, "/")
+
+
 def collect(root: Path, args: argparse.Namespace) -> Dict[str, object]:
     files = list(iter_files(root, args.max_file_bytes, args.include_all_text))
+    # Every file is indexed so focused files can match unchanged incumbents;
+    # the focus set only filters what gets reported.
+    focus: Set[str] = {normalize_focus(p, root) for p in args.focus}
     file_infos: List[Dict[str, object]] = []
     exact_groups: Dict[str, List[str]] = defaultdict(list)
     shingle_index: Dict[str, List[int]] = defaultdict(list)
@@ -174,7 +193,8 @@ def collect(root: Path, args: argparse.Namespace) -> Dict[str, object]:
             symbol_index[(str(sym["kind"]), str(sym["name"]).lower())].append(
                 {"name": sym["name"], "kind": sym["kind"], "path": rel_path, "line": sym["line"]}
             )
-        for line_no, line in enumerate(text.splitlines(), start=1):
+        signal_lines = text.splitlines() if not focus or rel_path in focus else []
+        for line_no, line in enumerate(signal_lines, start=1):
             if SIGNAL_RE.search(line):
                 signals.append({"path": rel_path, "line": line_no, "text": line.strip()[:220]})
                 if len(signals) >= args.max_signals:
@@ -186,10 +206,13 @@ def collect(root: Path, args: argparse.Namespace) -> Dict[str, object]:
             "shingles": shingles,
         })
 
+    scanned_paths = {str(info["path"]) for info in file_infos}
+    focus_ids = {i for i, info in enumerate(file_infos) if info["path"] in focus}
+
     exact_duplicates = [
         {"paths": sorted(paths), "count": len(paths)}
         for _, paths in sorted(exact_groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))
-        if len(paths) > 1
+        if len(paths) > 1 and (not focus or focus.intersection(paths))
     ]
 
     pair_counts: Counter[Tuple[int, int]] = Counter()
@@ -199,6 +222,9 @@ def collect(root: Path, args: argparse.Namespace) -> Dict[str, object]:
         ids = sorted(set(ids))
         for i, a in enumerate(ids):
             for b in ids[i + 1 :]:
+                # Filter before scoring so the pair cap never crowds out focused pairs.
+                if focus and a not in focus_ids and b not in focus_ids:
+                    continue
                 pair_counts[(a, b)] += 1
 
     similar_pairs: List[Dict[str, object]] = []
@@ -226,6 +252,8 @@ def collect(root: Path, args: argparse.Namespace) -> Dict[str, object]:
     duplicate_symbols = []
     for (kind, name), occs in sorted(symbol_index.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         distinct_paths = sorted({str(o["path"]) for o in occs})
+        if focus and not focus.intersection(distinct_paths):
+            continue
         if len(distinct_paths) >= args.min_symbol_paths:
             display = str(occs[0]["name"])
             duplicate_symbols.append({
@@ -241,6 +269,10 @@ def collect(root: Path, args: argparse.Namespace) -> Dict[str, object]:
         "generated_at_utc": _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat(),
         "root": str(root),
         "files_scanned": len(files),
+        "focus_paths": sorted(focus),
+        # Focused paths the scan never indexed (deleted, binary, excluded, or an
+        # unscanned extension) are coverage gaps, not clean results.
+        "focus_not_scanned": sorted(focus - scanned_paths),
         "settings": {
             "min_lines": args.min_lines,
             "min_exact_lines": args.min_exact_lines,
@@ -279,6 +311,14 @@ def render_markdown(report: Dict[str, object]) -> str:
         f"Root: `{report['root']}`",
         f"Files scanned: {report['files_scanned']}",
         f"Settings: min_lines={settings['min_lines']}, min_exact_lines={settings['min_exact_lines']}, shingle_width={settings['shingle_width']}, similarity_threshold={settings['similarity_threshold']}",
+    ]
+    focus = report["focus_paths"]
+    if focus:
+        lines.append(f"Focus: {len(focus)} path(s); only duplicates and signals involving a focused file are reported.")
+        missing = report["focus_not_scanned"]
+        if missing:
+            lines.append("Focus paths not scanned: " + ", ".join(f"`{p}`" for p in missing))
+    lines += [
         "",
         "## Summary",
         "",
@@ -338,7 +378,7 @@ def render_markdown(report: Dict[str, object]) -> str:
         "",
         "- Treat each item as a candidate. Confirm same domain semantics, change cadence, ownership, and consumers before consolidating.",
         "- Generated/vendor/test-fixture files can create false positives; exclude them or classify as justified.",
-        "- For high-impact candidates, create an ADR/RFC with alternatives and migration plan.",
+        "- Matching symbol names and shingles miss reinvention written differently; search for the concept as well.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -348,6 +388,14 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("path", help="Repository or directory path to scan")
     parser.add_argument("--output", "-o", help="Write report to this path; defaults to stdout")
     parser.add_argument("--format", choices=["md", "json"], default="md", help="Output format")
+    parser.add_argument(
+        "--focus",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="Path under review, relative to the scanned root; repeatable. When given, report only "
+        "duplicates and signals that involve a focused file.",
+    )
     parser.add_argument("--include-all-text", action="store_true", help="Scan any non-binary text file, not just known extensions")
     parser.add_argument("--max-file-bytes", type=int, default=1_000_000, help="Skip files larger than this")
     parser.add_argument("--min-lines", type=int, default=12, help="Minimum normalized lines for near-clone analysis")
