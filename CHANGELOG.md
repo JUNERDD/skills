@@ -4,6 +4,17 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.24] - 2026-12-02
+
+### Changed
+
+- Fold hack-review and receiving-hack-review into thermobot: shortcut lenses for impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, and write-then-fix-up flows, bounded intentional exceptions, and owner-verified repairs that give every finding a disposition.
+- Fold regression-review and receiving-regression-review into bugbot: a visible-behavior ledger with intentional-change rows and scoped behavior-graph evidence, directory-based reports, a repair delta mode that re-scans only what a repair changed, and repairs that verify current inputs, guards, outputs, and product intent before restoring older behavior.
+- Remove code-review, receiving-code-review, hack-review, receiving-hack-review, regression-review, and receiving-regression-review; thermobot and bugbot still accept legacy hack-review and regression-review reports.
+- Add durable sub-task sessions to multitask-coordinator: per-node local, subagent, or session execution, self-contained briefs that carry frozen decisions, isolated branches on a base that contains their inputs, and user-held merge gates.
+- Back plan-mode plans with a validated plan directory that grows research, design, decision, and task-shard companions on demand, with plan_artifact.py add, status, and directory-wide check commands.
+- Synchronize README and English/Chinese website catalog guidance with the consolidated review skills, multitask-coordinator, and plan-mode.
+
 ## [0.2.23] - 2026-11-20
 
 ### Changed
