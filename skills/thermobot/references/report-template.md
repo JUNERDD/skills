@@ -107,6 +107,7 @@ Account for every changed structural area and every candidate the sweep added, i
   - `Finding F#` (multiple findings allowed as `Finding F1, F2`; uppercase `F#`)
   - `Merged into F#` (uppercase `F#`)
   - `Reviewed - no issue` (requires concrete, non-empty structural evidence in `Evidence / next step`—never dismiss by superficial analogy to legacy sibling code, mode conflation, single-path citation on shared mutable state, unverified pre-existing claims without inspecting baseline code, diff-added or diff-modified comments without corroboration from baseline code, external or repository contracts, unchanged callers, or external requirements and design docs, or passing tests unchecked for test mirages such as pre-matching state, omitted post-reset call counts, over-mocked internal seams, or synthetic sequences skipping real wiring)
+  - `Intentional exception` (a deliberate, bounded shortcut such as a migration shim or compatibility layer; requires `Evidence / next step` naming its scope, owner, exit trigger, and a corroborating source outside the reviewed diff, as defined in [shortcut-lenses.md](shortcut-lenses.md#intentional-exceptions))
   - `Not review-relevant`
   - `Not covered` (requires a concrete, non-empty blocker plus next step in `Evidence / next step`, and forces `Completion` to start with `Incomplete`)
 
@@ -115,7 +116,7 @@ Account for every changed structural area and every candidate the sweep added, i
 
 | Area / candidate | Source | Entry points | Status | Evidence / next step |
 | --- | --- | --- | --- | --- |
-| `[area or candidate]` | `[initial inventory, discovered from F#, or discovered from trace]` | `[file or entry-point links]` | `[Finding F#, Finding F1, F2, Merged into F#, Reviewed - no issue, Not review-relevant, or Not covered]` | `[concrete structural conclusion, or blocker plus concrete next step]` |
+| `[area or candidate]` | `[initial inventory, discovered from F#, or discovered from trace]` | `[file or entry-point links]` | `[Finding F#, Finding F1, F2, Merged into F#, Reviewed - no issue, Intentional exception, Not review-relevant, or Not covered]` | `[concrete structural conclusion, exception scope/owner/exit trigger/source, or blocker plus concrete next step]` |
 ```
 
 ## files.md
@@ -145,4 +146,4 @@ Add at least one row (one row per changed or untracked file in scope; for pasted
 
 ## Consistency Check
 
-After writing the directory, run `python3 <skill-folder>/scripts/check_report.py <report-dir>`, fix every problem it prints until it exits `0` with `OK`, and report that result in chat. It validates required headings and contract fields (`Report type`, `Report ID`, snapshot fields, `Completion`), one-to-one index and card matching with consecutive `F#` numbering, card H1 and required body sections, severity counts, `Must-review now` IDs, recommendation mapping, split-ledger links, `coverage.md` statuses and reverse finding coverage, `files.md` classes, numeric line counts against `Threshold`, explicit decision clauses, `Not covered` forcing `Incomplete`, and unfilled template placeholders. It cannot judge whether the sweep was complete or a waiver is sound; that stays with the reviewer.
+After writing the directory, run `python3 <skill-folder>/scripts/check_report.py <report-dir>`, fix every problem it prints until it exits `0` with `OK`, and report that result in chat. It validates required headings and contract fields (`Report type`, `Report ID`, snapshot fields, `Completion`), one-to-one index and card matching with consecutive `F#` numbering, card H1 and required body sections, severity counts, `Must-review now` IDs, recommendation mapping, split-ledger links, `coverage.md` statuses (including evidence on `Intentional exception` rows) and reverse finding coverage, `files.md` classes, numeric line counts against `Threshold`, explicit decision clauses, `Not covered` forcing `Incomplete`, and unfilled template placeholders. It cannot judge whether the sweep was complete or a waiver is sound; that stays with the reviewer.

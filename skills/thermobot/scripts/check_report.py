@@ -31,6 +31,7 @@ CARD_HEADING_RE = re.compile(r"^#\s+(F\d+)\s+(?:`(\w+)`|\[(\w+)\]|(\w+))(?:\s|$|
 COV_FINDING_RE = re.compile(r"^(?i:Finding)\s+(F\d+(?:\s*,\s*F\d+)*)$")
 COV_MERGED_RE = re.compile(r"^(?i:Merged into)\s+(F\d+)$")
 COV_REVIEWED_RE = re.compile(r"^Reviewed\s*[-\u2013\u2014]\s*no issue$", re.IGNORECASE)
+COV_INTENTIONAL_RE = re.compile(r"^Intentional exception$", re.IGNORECASE)
 COV_NOT_RELEVANT_RE = re.compile(r"^Not review-relevant$", re.IGNORECASE)
 COV_NOT_COVERED_RE = re.compile(r"^Not covered$", re.IGNORECASE)
 COV_SOURCE_REF_RE = re.compile(r"(?i:discovered from)\s+(F\d+(?:\s*,\s*F\d+)*)\b")
@@ -678,6 +679,12 @@ def check_coverage(report, index, incomplete, problems):
         elif COV_REVIEWED_RE.match(status):
             if not evidence:
                 problems.append("{}: row `{}` is Reviewed - no issue but Evidence / next step is empty.".format(name, area))
+        elif COV_INTENTIONAL_RE.match(status):
+            if not evidence:
+                problems.append(
+                    "{}: row `{}` is Intentional exception but Evidence / next step does not name its scope, "
+                    "owner, exit trigger, and source.".format(name, area)
+                )
         elif COV_NOT_RELEVANT_RE.match(status):
             pass
         elif COV_NOT_COVERED_RE.match(status):
