@@ -1,4 +1,4 @@
 interface:
   display_name: "Plan Mode"
-  short_description: "Create editable implementation plans"
-  default_prompt: "Use $plan-mode to create or update an editable Markdown plan with code references and todos, validate it, and preserve the requested planning or implementation scope."
+  short_description: "Create directory-backed implementation plans"
+  default_prompt: "Use $plan-mode to initialize or update a directory-backed Markdown plan (plan.md plus on-demand research, design, decision, and task shard files), validate directory integrity with plan_artifact.py, and preserve the active planning or implementation authorization."

@@ -491,14 +491,15 @@ export const SKILLS: SkillDetail[] = [
     slug: "multitask-coordinator",
     title: "multitask-coordinator",
     category: "Agent coordination",
-    blurb: "Coordinate multi-step work through hierarchical task and decision ownership.",
+    blurb: "Coordinate multi-step work across subagents and sub-task sessions with hierarchical task and decision ownership.",
     lead:
-      "A hierarchical coordinator that assigns task, decision, and write ownership, preserves worker context, routes conflicts, and verifies the integrated result.",
+      "A hierarchical coordinator that assigns task, decision, and write ownership, runs each node locally, as a subagent, or as a durable sub-task session, preserves worker context, routes conflicts, and verifies the integrated result.",
     overview:
-      "Use this skill for non-trivial multi-step work that needs coordinated parallel or dependent workstreams. After explicit invocation, the root parent builds a task and decision graph, assigns one owner per material decision domain and write boundary, appoints bounded subplanners only for independently decomposable subtrees, uses owned single-writer ephemeral documents when hierarchy or context handoffs need shared memory, schedules ready work event by event, routes conflicts, and retains final integration and cleanup ownership. Invocation is explicit-only: a user must invoke `$multitask-coordinator`; matching prompts do not activate it automatically.",
+      "Use this skill for non-trivial multi-step work that needs coordinated parallel or dependent workstreams, or to hand a self-contained piece of work off to its own session. After explicit invocation, the root parent builds a task and decision graph, assigns one owner per material decision domain and write boundary, picks a local, subagent, or durable sub-task substrate per node, writes self-contained briefs for user-requested sub-task sessions, appoints bounded subplanners only for independently decomposable subtrees, uses owned single-writer ephemeral documents when hierarchy or context handoffs need shared memory, schedules ready work event by event, routes conflicts, and retains final integration and cleanup ownership. Invocation is explicit-only: a user must invoke `$multitask-coordinator`; matching prompts do not activate it automatically.",
     bestFor: [
       "Coordinating parallel and dependent work through an explicit task and decision graph.",
       "Delegating exclusive decision domains to recursive subplanners with bounded capacity and scope.",
+      "Handing self-contained work off to durable sub-task sessions with complete briefs, isolated branches, and user-held merge gates.",
       "Sharing accepted decisions and handoffs through owned, single-writer ephemeral documents when needed.",
       "Preventing decision split-brain, stale contracts, and overlapping writes in large repositories or migrations.",
       "Keeping healthy workers uninterrupted while accepted results unlock dependent work.",
@@ -507,7 +508,8 @@ export const SKILLS: SkillDetail[] = [
     workflow: [
       "Frame the root specification within existing authorization, then read applicable rules and dirty state before dispatching writers.",
       "Map affected existing capabilities and their interactions into root acceptance before freezing contracts; explore unresolved boundaries without assuming a mode split or ownership change.",
-      "Build a task and decision graph with dependencies, owners, stable inputs, scopes, evidence, and acceptance criteria.",
+      "Build a task and decision graph with dependencies, owners, execution substrates, stable inputs, scopes, evidence, and acceptance criteria.",
+      "Keep nodes whose results the run needs local or in subagents; start a durable sub-task session only for user-requested work with its own deliverable, after checking its premise and choosing an isolated workspace on a base that contains its inputs.",
       "Use an owned run directory inside a shared container for temporary memory when needed, respecting any explicitly designated run path and retention policy.",
       "Keep small or tightly coupled work with the current planner; appoint a subplanner only for an exclusive decomposable subtree.",
       "Bind workers to accepted decision and contract versions, then dispatch useful ready work within ownership, isolation, and integration capacity.",
@@ -520,6 +522,7 @@ export const SKILLS: SkillDetail[] = [
       "A task and decision graph with explicit hierarchy, dependencies, decision owners, and write boundaries.",
       "An optional marker-owned ephemeral memory root with exact paths and one writer per document.",
       "Subplanner and worker contracts with delegation authority, stable inputs, scope, evidence, and validation.",
+      "Self-contained durable sub-task briefs carrying frozen decisions, boundaries, done criteria, checks, and the expected report.",
       "An evidence-backed synthesis of accepted work, routed conflicts, stale inputs, blockers, residual risks, and final verification.",
     ],
     guardrails: [
@@ -530,6 +533,7 @@ export const SKILLS: SkillDetail[] = [
       "Do not scan for, broadly inject, concurrently edit, or unsafely delete ephemeral shared-memory documents.",
       "Preserve healthy workers except under defined intervention conditions, including failures, conflicts, timeouts, safety risks, superseding instructions, or resource limits.",
       "Do not accept worker output as fact without reviewing changed files, artifacts, command output, or other concrete evidence.",
+      "Do not start a durable sub-task session the user did not ask for, and merge, stop, or archive one only on the user's go-ahead.",
     ],
     entryPoints: [
       {
@@ -541,6 +545,11 @@ export const SKILLS: SkillDetail[] = [
         label: "Ephemeral shared memory",
         path: "skills/multitask-coordinator/references/ephemeral-shared-memory.md",
         description: "Placement, ownership, content, retention, and safe cleanup rules for disk-backed coordination memory.",
+      },
+      {
+        label: "Durable sub-tasks",
+        path: "skills/multitask-coordinator/references/durable-subtasks.md",
+        description: "When to run a node as its own session, plus premise checks, brief contents, workspace and base choice, coordination, and merge gates.",
       },
       {
         label: "Scheduler audit",
@@ -558,47 +567,57 @@ export const SKILLS: SkillDetail[] = [
     slug: "plan-mode",
     title: "plan-mode",
     category: "Planning",
-    blurb: "Create editable Markdown implementation plans.",
+    blurb: "Create directory-backed editable Markdown implementation plans.",
     lead:
-      "A planning workflow with editable Markdown plans, code references, todos, and an explicit planning or implementation scope.",
+      "A directory-first planning workflow with a concise plan.md entrypoint, progressive companion specs and task shards, and automated directory validation.",
     overview:
-      "Use this skill when the user requests planning, a saved plan file, or architecture and tradeoff analysis. It creates an editable Markdown plan, researches concrete code references, resolves material questions, and maintains buildable todos. Planning-only requests stop before implementation; plan-and-build requests continue within existing authorization. Complexity or multiple files alone do not introduce an approval gate. Use `grill-me` for a requested interview or unresolved user decisions that benefit from one.",
+      "Use this skill when the desired deliverable or phase is an inspectable, editable plan workspace, architecture and tradeoff synthesis, or structured build handoff. It initializes a plan directory (`docs/plans/<YYYY-MM-DD>-<slug>/plan.md`) with zero empty boilerplate, scales progressively on demand into `research.md`, `design.md`, `decisions.md`, `tasks/<shard>.md`, and `grill-me/`, and validates headings, placeholders, relative links, and artifact indexing before handoff. Planning-only requests stop before implementation; plan-and-build requests continue within existing authorization without introducing a redundant approval gate.",
     bestFor: [
-      "Planning multi-file implementation, architecture, routing, data-flow, or tradeoff-heavy work.",
-      "Maintaining a live Markdown plan document with file references, code references, and checkbox todos.",
-      "Invoking `grill-me` for an interview or material unresolved user decisions.",
-      "Holding a strict boundary around dirty worktrees, migrations, settings, deployment, generated code, or other high-blast-radius surfaces.",
-      "Building all or selected todos within existing authorization, or delivering a planning-only result.",
+      "Planning multi-file implementation, architecture, routing, data-flow, or tradeoff-heavy work in a self-contained plan directory.",
+      "Keeping `plan.md` concise for review while offloading deep traces (`research.md`), contracts/diagrams (`design.md`), and tradeoffs (`decisions.md`) on demand.",
+      "Splitting phased or parallel execution into disjoint `tasks/<shard>.md` specs for selective approval or subagent handoff.",
+      "Colocating `grill-me` sessions inside `<plan-dir>/grill-me/` or archiving external planning-ready outcomes into the plan workspace.",
+      "Holding a strict read-only boundary around project files during planning-only work, or building approved todos and shards within existing authorization.",
     ],
     workflow: [
-      "Resolve whether the request is planning-only or also authorizes implementation, then create or reuse the Markdown plan file and cite its path.",
-      "Research only what is needed, then update the plan with concrete file paths, code references, constraints, and open questions.",
-      "Ask clarifying questions when decisions would change the plan, and update the file after each answer.",
-      "Maintain editable checkbox todos that can be selected and built from later.",
-      "Pressure-test assumptions with evidence; invoke `grill-me` when an interview is requested or material user decisions remain unresolved.",
-      "Validate and summarize the plan, then deliver the planning-only result or execute the authorized todos with relevant checks and required repository gates.",
+      "Resolve whether the phase is planning-only or already authorizes implementation, then initialize or reuse `<plan-dir>/plan.md` and cite its path.",
+      "Perform proportionate read-only research and keep `plan.md` focused on scope, code references, todos, validation, and approval state.",
+      "Use `plan_artifact.py add` strictly on demand to scaffold and index `research.md`, `design.md`, `decisions.md`, or `tasks/<shard>.md` shards.",
+      "Ask focused clarification questions when unresolved decisions materially change the plan, and record settled answers immediately.",
+      "Pressure-test assumptions against evidence; invoke `grill-me` with `--dir <plan-dir>/grill-me` (or archive an external outcome via `add --kind grill-outcome`) when warranted.",
+      "Run `plan_artifact.py check` across the plan directory, then deliver the planning-only result or execute the authorized todos and shards with promised checks.",
     ],
     outputs: [
-      "A concrete Markdown plan with code references, editable todos, and an accurate authorization state.",
-      "`grill-me` transcript and planning-ready outcome paths when a pressure-test was needed.",
-      "Focused clarification questions when ambiguity would change the plan.",
-      "A build-from-plan handoff or authorized implementation with proportionate validation.",
+      "A validated plan directory (`<plan-dir>/plan.md` plus any needed `research.md`, `design.md`, `decisions.md`, and `tasks/*.md` shards).",
+      "Colocated or archived `grill-me` transcript and planning-ready outcome files indexed in `plan.md` when a pressure-test was run.",
+      "Optional JSON status and validation reports via `plan_artifact.py status/check --output`.",
+      "A clean build-from-plan or shard handoff, or authorized implementation with proportionate validation.",
     ],
     guardrails: [
-      "During planning-only work, plan files and `grill-me` logs/outcomes are the only allowed writes; do not edit implementation, install packages, start services, or mutate Git state.",
-      "Do not hide unresolved product, data, safety, or architecture assumptions inside the final plan.",
-      "Do not build without rereading the plan and resolving authorization for all or selected todos; do not request approval again for already authorized work.",
+      "During planning-only work, writes are restricted strictly to `<plan-dir>/` and `grill-me` artifacts; do not edit project code, install packages, start services, or mutate Git state.",
+      "Never pre-create empty companion files or leave unindexed orphan Markdown files inside `<plan-dir>`.",
+      "Do not build without rereading `plan.md` and target `tasks/*.md` shards from disk; do not request approval again for already authorized work.",
     ],
     entryPoints: [
       {
         label: "Workflow",
         path: "skills/plan-mode/SKILL.md",
-        description: "Planning boundary, workflow, clarification rules, and handoff requirements.",
+        description: "Directory-first planning boundary, CLI workflow, dependencies, and handoff rules.",
       },
       {
-        label: "Plan artifact helper",
+        label: "Plan directory CLI",
         path: "skills/plan-mode/scripts/plan_artifact.py",
-        description: "Creates and validates required Markdown plan artifacts.",
+        description: "Initializes plan directories, scaffolds and indexes companion files, reports status, and validates directory integrity.",
+      },
+      {
+        label: "CLI regression tests",
+        path: "skills/plan-mode/scripts/test_plan_artifact.py",
+        description: "Unit and workflow tests covering init, add, status, check, grill-me archiving, and legacy compatibility.",
+      },
+      {
+        label: "Directory layout",
+        path: "skills/plan-mode/references/directory-layout.md",
+        description: "Progressive scaling tiers, companion schemas, indexing rules, and shard handoff contract.",
       },
       {
         label: "Architecture reference",
@@ -791,28 +810,30 @@ export const SKILLS: SkillDetail[] = [
     slug: "bugbot",
     title: "bugbot",
     category: "Code review",
-    blurb: "Persist introduced-bug reports and recognize repair intent.",
+    blurb: "Persist introduced-bug and user-visible regression reports, then recognize repair intent.",
     lead:
-      "A two-phase local-diff reviewer with durable Markdown reports and low-friction, report-scoped repair.",
+      "A two-phase local-diff reviewer for introduced bugs and user-visible regressions, with durable report directories and low-friction, report-scoped repair.",
     overview:
-      "Use this skill for a narrow Bugbot workflow over local branch, commit-range, or uncommitted changes. Detection records a review snapshot (flagging unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs with out-of-diff sweeps, applies matching invariant candidate lenses, and traces affected behavior contracts through state transitions, intermediate outcomes, and causally relevant dependencies. Completion accounts for both changed areas and affected behaviors, with concrete exclusion evidence for important dismissed candidates—including non-normal exit paths and all codebase writers for shared or unkeyed mutable state—and explicit gaps for material unresolved assumptions. Every verified production bug is persisted in a unique Markdown report; that report is its only detection-time write. Repair intent is resolved from the full conversation, including an initial request to review and fix. After persistence, continue authorized repairs without another approval round; review-only requests stop at the report. Clear repair intent with no narrower scope selects all unresolved findings in the latest unambiguous report, while semantic references can select a subset. Run targeted and required checks without silently fixing distinct new findings or mutating Git publication state.",
+      "Use this skill for a defect-first Bugbot workflow over local branch, commit-range, or uncommitted changes; it replaces the former `regression-review` and `receiving-regression-review` skills. Detection records a review snapshot (flagging unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs with out-of-diff sweeps, applies matching invariant candidate lenses, and traces affected behavior contracts through state transitions, intermediate outcomes, and causally relevant dependencies. User-visible regressions count as bugs: every touched visible surface gets a ledger row, refactors are checked for source, guard, and output parity, scoped behavior graphs record baseline-versus-after deltas when they clarify a path, and product decisions backed by a source outside the diff are recorded as intentional changes. Completion accounts for both changed areas and affected behaviors, with concrete exclusion evidence for important dismissed candidates—including non-normal exit paths and all codebase writers for shared or unkeyed mutable state—and explicit gaps for material unresolved assumptions. Every verified production bug is persisted in a unique report directory (an entry README with the findings index, one file per finding, and separate coverage and evidence files); that directory is its only detection-time write. Repair intent is resolved from the full conversation, including an initial request to review and fix. After persistence, continue authorized repairs without another approval round; review-only requests stop at the report. Clear repair intent with no narrower scope selects all unresolved findings in the latest unambiguous report, while semantic references can select a subset; legacy `regression-review` reports and explicitly handed-over PR feedback are also accepted. Repair verifies current inputs, guards, outputs, and intended product changes before restoring older behavior and gives every finding, touched intentional change, and open surface a disposition. Each repair records a pre-repair snapshot so a later `repair delta` review can scan only what the repair changed. Run targeted and required checks without silently fixing distinct new findings or mutating Git publication state.",
     bestFor: [
       "Reviewing current branch work against an explicit base, merge target, or repository default branch.",
       "Reviewing an explicit commit range or staged, unstaged, and untracked local changes against HEAD.",
+      "Catching user-visible regressions in journeys, defaults, loading, error, permission, and session behavior, and outputs while separating intended product changes.",
       "Producing an uncapped durable report, then repairing all or selected findings from contextually recognized intent.",
     ],
     workflow: [
-      "Resolve the branch, commit-range, or uncommitted change set and record the reviewed HEAD, baseline, inventory, change-set fingerprint, and any unreviewed branch commits outside the scan.",
+      "Resolve the branch, commit-range, uncommitted, or repair-delta change set and record the reviewed HEAD, baseline, inventory, change-set fingerprint, and any unreviewed branch commits outside the scan.",
       "Derive affected behavior contracts from changed hunks and untracked files, partitioning large diffs into behavior groups and applying matching invariant candidate lenses.",
+      "Inventory every touched user-visible surface, compare baseline and after-change inputs, guards, transforms, and outputs (with scoped behavior graphs where they clarify the path), and record intended product changes with their source.",
       "Trace intermediate outcomes and failure paths through causally relevant dependencies and out-of-diff shared writers; add newly exposed risks and de-duplicate by root cause.",
       "Require concrete exclusion evidence for important dismissed candidates (including universal exclusion on shared mutable state) and account for changed areas and affected behaviors before declaring completion.",
-      "Write every distinct verified finding to a unique Markdown report with stable report-local IDs, evidence, coverage, and a recommendation.",
-      "After report persistence, apply existing repair authorization from the initial request or later conversation, reverify the selected findings, and run targeted plus required checks without unnecessary repetition.",
+      "Write every distinct verified finding to a unique report directory with stable report-local IDs, one file per finding, coverage, evidence, and a recommendation.",
+      "After report persistence, apply existing repair authorization from the initial request or later conversation, reverify the selected findings, give every finding and open surface a disposition, and run targeted plus required checks without unnecessary repetition.",
     ],
     outputs: [
-      "A durable Markdown report with one card per introduced production bug plus a complete findings index.",
+      "A durable report directory with one file per introduced production bug or user-visible regression, a complete findings index, and separate coverage and evidence files.",
       "An explicit clean report when a complete review finds no bugs, or an incomplete report with exact coverage gaps.",
-      "A Markdown repair summary after confirmed fixes, including verification and remaining unconfirmed issues.",
+      "A Markdown repair summary with a disposition ledger for every finding and open surface, verification, and remaining unconfirmed issues.",
     ],
     guardrails: [
       "During detection, write only the report artifact; do not edit reviewed source files or Git state.",
@@ -820,6 +841,7 @@ export const SKILLS: SkillDetail[] = [
       "Resolve repair intent from current and prior user instructions, preserve review-only scope, and ask only when intent, report, or finding scope remains materially unclear.",
       "Do not cap findings or stop after the highest-severity or easiest bugs.",
       "Do not widen the recursive frontier beyond paths causally connected to the reviewed change.",
+      "Do not call a deliberate product change a regression, and do not restore old behavior merely to silence the report.",
       "Do not treat unverified dependency behavior as an excluded failure or infer permission for runtime checks.",
       "Do not stage, commit, push, deploy, or repair distinct new findings without separate authorization.",
     ],
@@ -835,14 +857,19 @@ export const SKILLS: SkillDetail[] = [
         description: "Candidate lenses and precision guardrails for stateful, async, queue, timeout, fallback, and capability-boundary changes.",
       },
       {
+        label: "Visible behavior",
+        path: "skills/bugbot/references/visible-behavior.md",
+        description: "User-visible surfaces, behavior graph deltas, refactor parity, intentional changes, and their resolution.",
+      },
+      {
         label: "Report template",
         path: "skills/bugbot/references/report-template.md",
-        description: "Canonical Markdown report, finding cards, coverage ledger, evidence, and self-check.",
+        description: "Report directory layout, README index, finding files, coverage ledger, evidence, and self-check.",
       },
       {
         label: "Fix workflow",
         path: "skills/bugbot/references/fix-workflow.md",
-        description: "Confirmation validation, scoped repair, verification, and stopping rules.",
+        description: "Source validation, disposition ledger, scoped repair, verification, and stopping rules.",
       },
       {
         label: "Runtime metadata",
@@ -852,101 +879,33 @@ export const SKILLS: SkillDetail[] = [
     ],
   },
   {
-    slug: "code-review",
-    title: "code-review",
-    category: "Code review",
-    blurb: "Run product-grounded deep reviews with bounded report lineage.",
-    lead:
-      "A frozen-scope deep review workflow with authoritative expected-behavior evidence, stable issue fingerprints, and a terminal post-implementation generation.",
-    overview:
-      "Use this skill for `/code-review`, PR or diff review, branch or staged-change review, and merge-safety assessment. It assesses orchestration in the coordinator, delegates when independent analysis or parallel coverage adds material value, freezes the initial scope, traces propagated risk, requires authoritative product or contract evidence before classifying a product choice as a defect, and assigns deterministic semantic issue fingerprints. A receiving workflow may create one generation-1 review limited to the implementation delta and affected execution chains; that report is terminal and cannot automatically start another receiving cycle. Invocation is explicit-only: a user must invoke `$code-review`; matching prompts do not activate it automatically.",
-    bestFor: [
-      "Reviewing PRs, branch diffs, staged changes, working trees, focused files, or pasted code.",
-      "Deciding when parallel specialist subagents add material review value.",
-      "Surfacing correctness bugs, release-blocking regressions, security issues, contract risks, and missing tests.",
-      "Separating verified defects from unconfirmed or settled product intent.",
-      "Producing a reusable artifact with coverage evidence, semantic issue lineage, and a bounded receiving handoff.",
-    ],
-    workflow: [
-      "Resolve review-chain generation, freeze scope, and capture baseline, target, requirements, and a minimal diff inventory.",
-      "Assess scope and risk in the coordinator or a justified read-only assessor, then execute the single-reviewer or specialist plan.",
-      "Trace changed control, data, security, persistence, integration, and test paths beyond the diff when risk can propagate.",
-      "Ground expected behavior, independently verify and de-duplicate candidates, then assign stable IDs, issue keys, and fingerprints.",
-      "Write a canonical `code-review` Markdown report from the template, then validate it with `scripts/validate_review_report.py`.",
-    ],
-    outputs: [
-      "A validated canonical `code-review` Markdown report.",
-      "A short terminal summary with recommendation, completion, severity counts, and orchestration mode.",
-      "A complete findings index, test gaps, coverage ledger, issue lineage, and bounded receiving handoff.",
-    ],
-    guardrails: [
-      "Keep review read-only; finish the report before continuing fixes already authorized by the user.",
-      "Do not stage, commit, push, or mutate Git state.",
-      "Do not equate review depth with agent count; launch specialists only when justified by scope and risk.",
-      "Do not copy subagent conclusions into the report without independent coordinator synthesis.",
-      "Do not classify an unconfirmed product choice as a defect; use an approval-affecting Question.",
-      "Do not automatically consume a generation-1 post-review; return its findings to the user or product owner.",
-      "Use `regression-review` or `hack-review` instead when the user asks for those specialized gates.",
-    ],
-    entryPoints: [
-      {
-        label: "Workflow",
-        path: "skills/code-review/SKILL.md",
-        description: "Orchestration, deep-review contract, report-writing rules, and guardrails.",
-      },
-      {
-        label: "Subagent orchestration",
-        path: "skills/code-review/references/subagent-orchestration.md",
-        description: "Assessment protocol and specialist partition guidance.",
-      },
-      {
-        label: "Report template",
-        path: "skills/code-review/references/report-template.md",
-        description: "Canonical code-review report sections and coverage ledger shape.",
-      },
-      {
-        label: "Report validator",
-        path: "skills/code-review/scripts/validate_review_report.py",
-        description: "Validates lineage, expected-basis authority, fingerprints, and terminal generation rules.",
-      },
-      {
-        label: "Validator tests",
-        path: "skills/code-review/scripts/test_validate_review_report.py",
-        description: "Regression coverage for report lineage and product-intent gates.",
-      },
-      {
-        label: "Runtime metadata",
-        path: "skills/code-review/agents/openai.yaml",
-        description: "Optional agent runtime metadata for this skill.",
-      },
-    ],
-  },
-  {
     slug: "thermobot",
     title: "thermobot",
     category: "Code review",
-    blurb: "Write harsh structural quality reports and resolve the findings you approve.",
+    blurb: "Write harsh structural and hack-like shortcut reports and resolve the findings you approve.",
     lead:
       "A two-phase structural quality gate: a strict persisted review, then report-scoped, behavior-preserving repair in the same skill.",
     overview:
-      "Use this skill for strict maintainability review; it replaces the former `thermo-review` and `receiving-thermo-review` skills. Review resolves the requested scope (including branch-base resolution, snapshot identity, and notices for unreviewed commits or unstaged work outside narrower scans), sweeps a recursive candidate frontier with exhaustive caller and owner checks (marking any `Not covered` area `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, and persists every distinct finding in a unique report directory (an entry README, one file per finding, and separate ledgers kept consistent by a bundled checker); that directory is review's only write. Fix checks snapshot drift, reads only the report files the selected findings need, verifies each against current code, pushes back on stale or incorrect claims, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, and verifies behavior parity with honest direct test-coverage reporting (including `0%`) before returning a disposition ledger. A request to review and fix continues into repair once the report is persisted, and a later message with clear intent to act on an identifiable Thermobot report starts the fix phase without a separate receiving skill. Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up repair intent on a Thermobot report and never auto-triggers fresh reviews on generic prompts.",
+      "Use this skill for strict maintainability review; it replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills. Review resolves the requested scope (including branch-base resolution, snapshot identity, and notices for unreviewed commits or unstaged work outside narrower scans), sweeps a recursive candidate frontier with exhaustive caller and owner checks (marking any `Not covered` area `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses that compare where an invariant is owned with where the change absorbs it (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, write-then-fix-up flows), records bounded intentional exceptions separately, and persists every distinct finding in a unique report directory (an entry README, one file per finding, and separate ledgers kept consistent by a bundled checker); that directory is review's only write. Fix checks snapshot drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions, pushes back on stale or incorrect claims, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, and verifies behavior parity with honest direct test-coverage reporting (including `0%`) before returning a disposition ledger that accounts for every finding. A request to review and fix continues into repair once the report is persisted, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up repair intent on a Thermobot report and never auto-triggers fresh reviews on generic prompts.",
     bestFor: [
       "Reviewing whether a diff makes the implementation more tangled, oversized, indirect, or hard to extend.",
       "Finding missed code-judo simplifications, cohesive responsibility splits, canonical-ownership moves, and clearer type boundaries.",
+      "Catching hack-like shortcuts that hide a broken invariant, duplicate an existing owner, or reach around a shared boundary.",
       "Producing a report directory that stays navigable on large reviews, then resolving all or selected findings through verified fixes, evidence-backed waivers, or carry-forward decisions.",
     ],
     workflow: [
       "Set the review scope and baseline (including branch-base resolution, snapshot identity, and notices for unreviewed commits or unstaged work outside narrower scans), preferring staged changes, then the working tree plus untracked files, when the user does not name a scope.",
       "Inventory changed files and line counts; for >= 350-line maintained-source candidates, map responsibilities, dependency seams, and canonical owners.",
       "Seed a recursive candidate frontier from file growth, branches, helpers, abstractions, types, ownership boundaries, orchestration, tests, and duplicated blocks, then trace each candidate inward and outward across callers and owners.",
+      "Apply shortcut lenses to new fallbacks, guards, retries, special cases, helpers, and boundary bypasses, separating bounded intentional exceptions from accidental shortcuts.",
       "Add newly exposed candidates until the frontier reaches a fixed point, or mark any `Not covered` area explicitly and set the report `Incomplete`.",
       "Persist a unique report directory (README index, one file per finding, coverage and file ledgers) and confirm its consistency with the bundled checker.",
-      "When repair is authorized, check snapshot drift, read only the selected findings' files, reverify them, push back on stale or incorrect claims, apply cohesive behavior-preserving fixes without wrong-layer workarounds, verify behavior parity with honest direct test-coverage reporting (including 0%), and recommend a bounded fresh-context delta re-scan for untested stateful or concurrency refactors.",
+      "When repair is authorized, check snapshot drift, read only the selected findings' files, reverify them against the current invariant owner, protect bounded intentional exceptions, push back on stale or incorrect claims, apply cohesive behavior-preserving fixes without wrong-layer workarounds, verify behavior parity with honest direct test-coverage reporting (including 0%), and recommend a bounded fresh-context delta re-scan for untested stateful or concurrency refactors.",
     ],
     outputs: [
       "A report directory: an entry README with the findings index and gate recommendation, one file per finding, and separate coverage and file ledgers.",
       "A short summary with the report directory, recommendation, completion status, severity counts, and top structural risks.",
-      "After repair, a disposition ledger with behavior-parity status, verification results, and the remaining gate status.",
+      "After repair, a disposition ledger for every finding with behavior-parity status, verification results, and the remaining gate status.",
     ],
     guardrails: [
       "Keep the review phase read-only apart from its report; repair only within the user's authorization.",
@@ -955,13 +914,19 @@ export const SKILLS: SkillDetail[] = [
       "Do not accept dense formatting, arbitrary relocation, wrong-layer workarounds, or another count-only tactic as a >= 350-line remedy.",
       "Do not hide user-visible behavior changes behind structural cleanup, and report direct test coverage honestly (including 0%).",
       "Do not rewrite the source report, stage or commit fixes, or start an automatic review-fix-review loop.",
-      "Use `code-review` instead when correctness, security, privacy, data loss, or merge safety is the main question.",
+      "Do not remove a fallback or guard before verifying its owner; one that protects a real external, legacy, or compatibility boundary stays.",
+      "Use `bugbot` instead when correctness, security, data loss, or user-visible regressions are the main question.",
     ],
     entryPoints: [
       {
         label: "Workflow",
         path: "skills/thermobot/SKILL.md",
         description: "Phase routing, structural standards, >= 350-line gate, recursive sweep, and report rules.",
+      },
+      {
+        label: "Shortcut lenses",
+        path: "skills/thermobot/references/shortcut-lenses.md",
+        description: "Hack-like shortcut lenses, ownership alignment, intentional exceptions, and shortcut repair rules.",
       },
       {
         label: "Report template",
@@ -971,7 +936,7 @@ export const SKILLS: SkillDetail[] = [
       {
         label: "Fix workflow",
         path: "skills/thermobot/references/fix-workflow.md",
-        description: "Confirmation, finding dispositions, behavior parity, verification, and Git guardrails.",
+        description: "Source validation, dispositions for every finding, behavior parity, verification, and Git guardrails.",
       },
       {
         label: "Report checker",
@@ -986,267 +951,6 @@ export const SKILLS: SkillDetail[] = [
       {
         label: "Runtime metadata",
         path: "skills/thermobot/agents/openai.yaml",
-        description: "Optional agent runtime metadata for this skill.",
-      },
-    ],
-  },
-  {
-    slug: "receiving-code-review",
-    title: "receiving-code-review",
-    category: "Code review follow-up",
-    blurb: "Trace findings end to end and resolve them without recursive review loops.",
-    lead:
-      "An execution-chain-first response workflow that preserves settled intent, enforces compatible dispositions, and bounds post-implementation review.",
-    overview:
-      "Use this skill after a `code-review` report or equivalent PR feedback. Before assigning dispositions, it reconstructs each problem from its real trigger and entry through guards, control/data/state propagation, persistence and external effects, failure semantics, and terminal impact. It preserves matching Intentional, Disproved, Stale, and Duplicate decisions across generations, blocks fixes when chain or product-authority evidence is incomplete, implements only compatible confirmed actions in the coordinator or through justified delegation, reuses evidence only after checking that it still applies, returns distinct adjacent discoveries as provisional residuals, and allows at most one terminal post-implementation review without automatically consuming its findings. Invocation is explicit-only: a user must invoke `$receiving-code-review`; matching prompts do not activate it automatically.",
-    bestFor: [
-      "Re-verifying every `F#`, `T#`, and uncovered `A#` against a complete end-to-end execution chain.",
-      "Formally challenging incorrect, overstated, or stale review claims with evidence.",
-      "Fixing confirmed correctness, security, contract, or test issues with proportionate implementation ownership.",
-      "Preserving authoritative product intent unless code, contract, or material evidence changes.",
-      "Preserving staged work while keeping new fixes unstaged unless publication is requested.",
-    ],
-    workflow: [
-      "Read the complete source review or normalize unstructured feedback into stable item IDs.",
-      "Capture lineage and Git state, establish current EC# execution chains, and assess whether delegation adds material value.",
-      "Verify each item against its complete chain and expected-behavior authority, then assign compatible verdict, action, and implementation states.",
-      "Implement confirmed fixes in the coordinator or through justified coding delegation with explicit ownership and a no-staging rule.",
-      "Use at most one implementation-delta post-review for a generation-0 source, link it as terminal, and return remaining findings without automatic receiving.",
-    ],
-    outputs: [
-      "A validated `receiving-code-review` disposition ledger and resolution report.",
-      "Formal challenge cards for disputed source claims.",
-      "Auditable EC# execution-chain and semantic-lineage ledgers.",
-      "Scoped unstaged fixes for confirmed review findings, plus verification evidence.",
-    ],
-    guardrails: [
-      "Do not blindly apply review feedback.",
-      "Do not edit code until intake, item enumeration, and complete-or-blocked EC# reconstruction are recorded.",
-      "Choose delegation by risk and execution benefit; coordinator implementation still requires item ownership and current verification evidence.",
-      "Do not stage, commit, or mutate the Git index unless the current request explicitly asks for it.",
-      "Do not claim resolution until every source item has a disposition and every implemented item has targeted verification.",
-      "Do not silently drop or auto-implement distinct verifier discoveries; return them as provisional residual candidates.",
-      "Do not auto-fix blocked chains or unconfirmed product choices, and do not start another receiving cycle from the terminal post-review.",
-    ],
-    entryPoints: [
-      {
-        label: "Workflow",
-        path: "skills/receiving-code-review/SKILL.md",
-        description: "Re-review, challenge, implementation ownership, and Git-index preservation rules.",
-      },
-      {
-        label: "Re-review orchestration",
-        path: "skills/receiving-code-review/references/re-review-orchestration.md",
-        description: "Assessment protocol and specialist re-review guidance.",
-      },
-      {
-        label: "Disposition template",
-        path: "skills/receiving-code-review/references/disposition-template.md",
-        description: "Canonical receiving-code-review resolution report shape.",
-      },
-      {
-        label: "Disposition validator",
-        path: "skills/receiving-code-review/scripts/validate_disposition_report.py",
-        description: "Validates execution chains, lineage inheritance, state compatibility, and the one-review budget.",
-      },
-      {
-        label: "Validator tests",
-        path: "skills/receiving-code-review/scripts/test_validate_disposition_report.py",
-        description: "Regression coverage for chain-first dispositions and bounded follow-up.",
-      },
-      {
-        label: "Runtime metadata",
-        path: "skills/receiving-code-review/agents/openai.yaml",
-        description: "Optional agent runtime metadata for this skill.",
-      },
-    ],
-  },
-  {
-    slug: "hack-review",
-    title: "hack-review",
-    category: "Code review",
-    blurb: "Review whether an implementation relies on brittle hack-like shortcuts.",
-    lead:
-      "A coverage-led audit for structural shortcuts, ownership leaks, masked root causes, and brittle boundary work.",
-    overview:
-      "Use this skill for an implementation-quality gate. It reviews the declared scope, enumerates distinct hack risks, protects justified exceptions, and records ownership coverage. Without a named scope it prefers staged changes, then the working tree against HEAD. Review-only requests end at the report; authorized repairs continue after the report is preserved. Invocation is explicit-only: a user must invoke `$hack-review`; matching prompts do not activate it automatically.",
-    bestFor: [
-      "Finding impossible-state fallbacks that hide broken invariants.",
-      "Flagging symptom-masking patches that do not address root cause.",
-      "Catching duplicate abstractions, hardcoded special cases, and boundary bypasses.",
-    ],
-    workflow: [
-      "Set the review scope; if unspecified, prefer staged changes and otherwise state the working-tree versus HEAD assumption.",
-      "Read relevant diffs, requirements, and touched ownership boundaries.",
-      "Identify hack-risk patterns and group them into distinct findings.",
-      "Write a Markdown report with recommendation, findings, intentional exceptions, and coverage ledger.",
-      "Keep the gate aligned with the highest-severity unresolved finding and coverage state.",
-    ],
-    outputs: [
-      "A coverage-led Markdown hack-risk report.",
-      "A short terminal summary.",
-      "A complete index of findings, intentional exceptions, and uncovered boundaries.",
-    ],
-    guardrails: [
-      "Do not sample large scopes silently.",
-      "Do not lower the recommendation below the strongest unresolved finding.",
-      "Use `regression-review` instead when the main question is user-visible behavior.",
-    ],
-    entryPoints: [
-      {
-        label: "Workflow",
-        path: "skills/hack-review/SKILL.md",
-        description: "Scope, findings, gate, and report-writing rules.",
-      },
-      {
-        label: "Report template",
-        path: "skills/hack-review/references/report-template.md",
-        description: "Canonical report sections and coverage ledger shape.",
-      },
-      {
-        label: "Runtime metadata",
-        path: "skills/hack-review/agents/openai.yaml",
-        description: "Optional agent runtime metadata for this skill.",
-      },
-    ],
-  },
-  {
-    slug: "receiving-hack-review",
-    title: "receiving-hack-review",
-    category: "Code review follow-up",
-    blurb: "Consume a hack-review report and verify each finding before changing code.",
-    lead:
-      "A response workflow for turning hack-risk review findings into evidence-backed fixes, challenges, or carry-forward decisions.",
-    overview:
-      "Use this skill to resolve hack-review reports or equivalent feedback. It verifies current ownership, accounts for findings, intentional exceptions, and coverage gaps, and reconciles stale items individually. Already-authorized fixes continue while real external-boundary guards, source feedback, and unrelated work are preserved. Follow-up review is bounded to affected changes when justified. Invocation is explicit-only: a user must invoke `$receiving-hack-review`; matching prompts do not activate it automatically.",
-    bestFor: [
-      "Verifying that each hack-risk finding still applies to the current diff.",
-      "Fixing ownership problems without mechanically deleting necessary guards.",
-      "Closing or carrying forward `Not covered` ownership boundaries.",
-    ],
-    workflow: [
-      "Read the report and requested outcome, preserving the source while enumerating findings, exceptions, and coverage gaps.",
-      "Verify current ownership and intent per item; reconcile stale claims without blocking independent confirmed work.",
-      "Create a disposition ledger: fix, disprove, narrow, confirm, or carry forward.",
-      "Apply already-authorized fixes with focused verification and respect real external-input guards and bounded exceptions.",
-      "Report every disposition and open gate item; use follow-up review only when justified, without recursive receiving cycles.",
-    ],
-    outputs: [
-      "A disposition ledger for the entire report.",
-      "Evidence-backed code changes for confirmed items.",
-      "A summary of disproven, narrowed, intentional, and carried-forward items.",
-    ],
-    guardrails: [
-      "Do not execute the report mechanically.",
-      "Preserve existing staged contents; perform Git actions only within the user's specific authorization for this task.",
-      "Resolve technical risk with evidence or a narrower fix; ask only for an unresolved user decision or additional scope.",
-    ],
-    entryPoints: [
-      {
-        label: "Workflow",
-        path: "skills/receiving-hack-review/SKILL.md",
-        description: "Disposition ledger and evidence-first response rules.",
-      },
-      {
-        label: "Runtime metadata",
-        path: "skills/receiving-hack-review/agents/openai.yaml",
-        description: "Optional agent runtime metadata for this skill.",
-      },
-    ],
-  },
-  {
-    slug: "regression-review",
-    title: "regression-review",
-    category: "Code review",
-    blurb: "Review code changes for user-visible behavioral regressions.",
-    lead:
-      "A coverage-led audit for broken or degraded user journeys, changed defaults, stale data, and behavior-path changes.",
-    overview:
-      "Use this skill for a user-visible behavior gate. It separates intended changes from regressions, uses scoped graphs when they clarify paths, and records findings and coverage. Simple paths can use direct traces and output comparisons. Review-only requests end at the report; authorized repairs continue after the report is preserved. Invocation is explicit-only: a user must invoke `$regression-review`; matching prompts do not activate it automatically.",
-    bestFor: [
-      "Checking whether refactors or feature work broke user-facing flows.",
-      "Auditing loading, error, permission, retry, ordering, export, email, or CLI-output changes.",
-      "Tracing changed inputs, guards, transforms, and outputs without building a whole-repo call graph.",
-      "Producing a review artifact with severity tied to the strongest unresolved finding.",
-    ],
-    workflow: [
-      "Set or infer the review scope and read requirements when available.",
-      "Map touched user-visible surfaces before judging behavior.",
-      "Trace changed behavior with direct evidence; build scoped graphs when branching, effects, or ownership changes need them.",
-      "Compare current behavior against baseline, intent, and user expectations.",
-      "Write all distinct findings, not only the top few.",
-      "Record intentional visible changes and uncovered surfaces in the coverage ledger.",
-    ],
-    outputs: [
-      "A Markdown regression-review report.",
-      "A gate recommendation aligned to findings and coverage.",
-      "A complete findings index and coverage ledger, with behavior graph deltas where useful.",
-    ],
-    guardrails: [
-      "Do not silently sample a large review scope.",
-      "Do not treat implementation ugliness as a regression unless it changes visible behavior.",
-      "Use `hack-review` instead when the main concern is brittle implementation structure.",
-    ],
-    entryPoints: [
-      {
-        label: "Workflow",
-        path: "skills/regression-review/SKILL.md",
-        description: "Scope, user-visible findings, coverage, and gate rules.",
-      },
-      {
-        label: "Report template",
-        path: "skills/regression-review/references/report-template.md",
-        description: "Canonical report sections and coverage ledger shape.",
-      },
-      {
-        label: "Runtime metadata",
-        path: "skills/regression-review/agents/openai.yaml",
-        description: "Optional agent runtime metadata for this skill.",
-      },
-    ],
-  },
-  {
-    slug: "receiving-regression-review",
-    title: "receiving-regression-review",
-    category: "Code review follow-up",
-    blurb: "Consume a regression-review report and verify each finding before changing code.",
-    lead:
-      "A response workflow for resolving regression-review findings with current evidence and scoped fixes.",
-    overview:
-      "Use this skill to resolve regression reports or related feedback. It verifies findings, graph evidence, intended changes, and coverage against current behavior and product requirements. It reconciles stale claims per item, continues authorized fixes, and preserves intended behavior and source feedback. Follow-up review is bounded to affected changes when justified. Invocation is explicit-only: a user must invoke `$receiving-regression-review`; matching prompts do not activate it automatically.",
-    bestFor: [
-      "Re-checking a regression gate against the current diff and baseline.",
-      "Reconciling behavior graph deltas with findings and coverage rows.",
-      "Fixing only proven user-visible regressions.",
-      "Separating real regressions from intentional product changes.",
-    ],
-    workflow: [
-      "Read the report and requested outcome, preserving the source while listing findings, intentional changes, and uncovered surfaces.",
-      "Reconcile behavior graph deltas with the current code path and coverage ledger.",
-      "Verify current paths and product intent per item; reconcile stale claims without blocking independent fixes.",
-      "Create a disposition ledger before editing.",
-      "Fix confirmed regressions within existing authorization and run focused plus required verification.",
-      "Report every disposition and unresolved gate item; return justified follow-up findings without recursive receiving cycles.",
-    ],
-    outputs: [
-      "A full disposition ledger.",
-      "Scoped fixes for confirmed user-visible regressions.",
-      "Evidence for challenged, narrowed, intentional, and carried-forward items.",
-    ],
-    guardrails: [
-      "Do not blindly apply review feedback.",
-      "Preserve existing staged contents; perform Git actions only within the user's specific authorization for this task.",
-      "Do not broaden user-visible behavior while resolving a focused regression finding.",
-    ],
-    entryPoints: [
-      {
-        label: "Workflow",
-        path: "skills/receiving-regression-review/SKILL.md",
-        description: "Disposition ledger and regression-response requirements.",
-      },
-      {
-        label: "Runtime metadata",
-        path: "skills/receiving-regression-review/agents/openai.yaml",
         description: "Optional agent runtime metadata for this skill.",
       },
     ],

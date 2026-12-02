@@ -25,6 +25,7 @@ Capture the smallest useful set of observations:
 - Completion, blocker, failure, cancellation, restart, and retry rates.
 - Reviewer unique findings, duplicate findings, and verification coverage.
 - User-facing approval pauses and repeated validation calls, with their triggering rule or reason.
+- Execution substrate per node; durable sub-tasks started versus requested or proposed; time from a durable sub-task's completion to its inspection and integration; branches left unmerged or unreported.
 
 Do not optimize worker count in isolation. Optimize intent preservation, end-to-end latency, correctness, coverage, and coordination cost.
 
@@ -76,6 +77,11 @@ Check for these bottlenecks:
 19. **Weak result contracts:** Results lack paths, commands, versions, logs, or reproducible evidence.
 20. **Unsafe memory cleanup:** A live, unowned, unmarked, shared, or caller-owned path is selected for deletion.
 21. **Verification gaps:** Parallel implementation completes without integrated behavior checks.
+22. **Substrate misselection:** A node whose result the root needs within the run becomes a durable sub-task, or a long task with its own deliverable is forced through a subagent.
+23. **Unrequested sessions:** A durable sub-task starts without the user asking for separate work.
+24. **Brief drift:** A durable sub-task brief points back into the conversation, omits accepted decisions or constraints, passes ephemeral run-root paths, or states an unchecked premise.
+25. **Unanchored base:** A durable sub-task branches from a base that lacks the work it builds on, or shares a checkout with an overlapping writer.
+26. **Unreconciled sub-tasks:** A finished durable sub-task's branch goes uninspected, is merged without the user's go-ahead, or has user-steered deviations adopted without reconciliation.
 
 ## Optimize
 
@@ -96,6 +102,7 @@ Apply only changes that address an observed bottleneck:
 - Use distinct review questions or information views for high-risk changes instead of duplicate review prompts.
 - Preserve healthy workers and use the least disruptive recovery action for blockers or failures.
 - Match verification breadth to risk and run final cross-boundary checks.
+- Reserve durable sub-tasks for user-requested work with its own deliverable; give each a self-contained brief, an isolated workspace on a base that contains its inputs, and a merge gate held by the user.
 
 ## Scenario Tests
 
@@ -123,6 +130,16 @@ Select scenarios that exercise the changed behavior and adjacent invariants:
 - **Hot path:** Stop assigning new writers and create one convergence or decomposition node.
 - **High-risk integrated change:** Use distinct independent review and reproducible final verification.
 - **Sufficient verification:** Complete required and risk-matched checks, then finish; expand or repeat only when new changes, failures, or unresolved concerns warrant it.
+- **Single hand-off:** Check the premise, write one self-contained brief, and start one durable sub-task without building subplanners or shared memory.
+- **Substrate choice:** Keep a node whose result the root needs next as a subagent; make a user-requested task with its own deliverable a durable sub-task.
+- **Unrequested durable work:** Propose the durable sub-task instead of starting it, and keep the node pending or run it as a subagent.
+- **Uncommitted dependency:** Ask before committing the work a durable sub-task needs, or share the checkout only when its files do not overlap an active writer's.
+- **Parallel durable sub-tasks:** Start one session per sub-task, each brief naming the others' areas as off-limits.
+- **User steers a durable sub-task:** Reconcile the deviation through its decision owner at integration instead of assuming the frozen brief still holds.
+- **No completion event:** Observe the node through its branch, pull request, or the user; never poll or claim completion without evidence.
+- **Merge gate:** Merge a durable sub-task's branch only on the user's own go-ahead, name it by full ref, and never push it.
+- **No session capability:** Produce a paste-ready brief with the folder and branch to open, and track the node as user-dispatched.
+- **Closeout with running sub-tasks:** Close in-run nodes, then report each durable sub-task's state, location, and remaining work.
 
 ## Audit Output
 
@@ -132,6 +149,7 @@ Report:
 - The constraint limiting effective parallelism.
 - Decision domains, ownership collisions, stale inputs or memory, and conflict routes observed.
 - Shared-memory placement, ownership, injection, retention, and cleanup disposition.
+- Execution substrate choices and each durable sub-task's brief, base, state, and integration disposition.
 - Policy or prompt changes made.
 - Expected effect on latency, correctness, context isolation, and coordination cost.
 - Validation performed.
