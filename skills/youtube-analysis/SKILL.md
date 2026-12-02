@@ -159,4 +159,4 @@ Requirements for every analysis:
 - Refer to commenters as U#.
 - Call `vidiq_balance` once more at the end. State in both the report and the reply: credits spent this run, credits remaining, the reset date, and the API quota units used.
 - For a creator shortlist, deliver the tiered table from module 9 as Markdown plus a CSV that opens in a spreadsheet, and list the channels whose business email only the user can reveal.
-- Leave the data files in `data/` for follow-up questions. Remind the user not to keep raw comments long-term: YouTube API policy requires stored data to be refreshed or deleted periodically.
+- Keep freshly fetched API data in `data/` only as a short-term working cache (never commit raw API JSON/comment dumps to Git or pack them into long-lived zip archives). YouTube API Developer Policies (§ III.E.4) and Google Cloud Platform Service Specific Terms (§ 17, GCP Access Tools) cap stored API/access-point data at **30 days**. Run `python3 <skill-dir>/scripts/cleanup_cache.py <output-root> --dry-run` (and drop `--dry-run`, optionally with `--strip-zips`, to purge) so expired caches are deleted or refreshed within 30 days.
