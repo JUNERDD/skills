@@ -1,11 +1,11 @@
 ---
 name: thermobot
-description: Run an extremely strict structural code-quality review of a change set, persist every finding in a fresh Markdown report directory, then verify and resolve the findings the user wants fixed through scoped, behavior-preserving repairs. The gate targets missed simplifications, responsibility concentration, abstraction and ownership boundaries, type contracts, branching growth, duplication, and 350-line file pressure; correct behavior alone does not pass. Use when the user explicitly requests Thermobot or a thermo review, or when conversation context shows an unambiguous intent to act on a Thermobot report. The review phase writes only its report and never modifies reviewed code or Git state.
+description: Run an extremely strict structural code-quality review of a change set, persist every finding in a fresh Markdown report directory, then verify and resolve the findings the user wants fixed through scoped, behavior-preserving repairs. The gate targets missed simplifications, responsibility concentration, abstraction and ownership boundaries, hack-like shortcuts that mask root causes or bypass the owning layer, type contracts, branching growth, duplication, and 350-line file pressure; correct behavior alone does not pass. Use when the user explicitly requests Thermobot or a thermo review, or when conversation context shows an unambiguous intent to act on a Thermobot report or a legacy hack-review report. The review phase writes only its report and never modifies reviewed code or Git state.
 ---
 
 # Thermobot
 
-Thermobot is a harsh maintainability gate: correct behavior is not enough, and the change must also leave the code simpler to reason about. It runs in two phases:
+Thermobot is a harsh maintainability gate: correct behavior is not enough, and the change must also leave the code simpler to reason about, with every invariant still owned by the layer that should guarantee it. It runs in two phases:
 
 - **Review:** sweep the requested scope for every distinct structural finding and persist the result in a fresh report directory. That directory is the only thing review may write; reviewed code and Git state stay untouched.
 - **Fix:** after the report is persisted, verify and resolve the findings that the user's repair request covers. That request may arrive with the review request or after the report.
@@ -14,7 +14,8 @@ Thermobot is a harsh maintainability gate: correct behavior is not enough, and t
 
 - Requests to explain, evaluate, audit, or modify this skill itself are maintenance tasks, not fresh review or report-repair requests.
 - Start a fresh review only when the user wants changes reviewed and invokes `$thermobot` or explicitly asks for Thermobot or a thermo review. Implicit invocation exists solely to recognize contextual intent to act on an identifiable Thermobot report during the fix phase; never auto-trigger a fresh review for a generic code-review request.
-- Enter the fix phase, with or without the invocation, when the message conveys an intent to change code in response to an identifiable Thermobot report, including one written by the earlier `thermo-review` skill. Judge that intent from meaning and conversation state, not from fixed phrases, keywords, or language.
+- Enter the fix phase, with or without the invocation, when the message conveys an intent to change code in response to an identifiable Thermobot report, including one written by the earlier `thermo-review` or `hack-review` skills. Judge that intent from meaning and conversation state, not from fixed phrases, keywords, or language.
+- When the user explicitly invokes Thermobot to act on structural or shortcut feedback that is not a report, such as PR review comments, that feedback is the fix phase's source; [references/fix-workflow.md](references/fix-workflow.md) explains how to normalize it.
 - Resolve the source report, whether the user wants repair rather than acknowledgement or discussion, and the selection. With clear intent and no narrower scope, select all unresolved findings in the most recent unambiguous Thermobot report; an ID, title, file, location, or other semantic reference may narrow it. Ask only when intent, report, or selection stays materially ambiguous after the full conversation.
 - A request to review and fix authorizes repair of verified findings within that review's scope, even before finding IDs exist. A review-only request, the report's recommendation, or a tool's suggestion authorizes nothing; a delegated instruction must carry an actual user repair request rather than fabricate one.
 - Repair authorization covers the local edits and verification that the selected findings need. It does not extend to unrelated refactors, dependency changes, moves across package or layer boundaries that were not already approved, staging, commits, pushes, branch operations, or other external mutations.
@@ -23,12 +24,10 @@ After the review, write the report and return its short summary. Stop there for 
 
 ## Boundary
 
-- `code-review`: correctness, security, privacy, data loss, migration, or merge safety is the main question.
-- `bugbot`: introduced production bugs in local changes.
-- `hack-review`: whether the implementation leans on brittle, hack-like shortcuts.
-- `regression-review`: a coverage-led audit of user-visible behavior changes.
+Thermobot owns structural quality, including whether the implementation leans on brittle, hack-like shortcuts. Other questions belong elsewhere:
+
+- `bugbot`: correctness, security, data loss, introduced production bugs, or user-visible regressions are the main question.
 - `exhaustive-code-slimmer`: the user wants code deleted or simplified directly, not reviewed first.
-- `receiving-code-review`: structural feedback that is not a Thermobot report, such as PR comments.
 
 ## Structural Standards
 
@@ -38,6 +37,7 @@ The review uses these standards to find problems; the fix phase uses them to cho
 - Treat ad-hoc conditionals and scattered special cases as design problems, not style nits.
 - Prefer direct, boring, locally understandable code over magic, generic machinery, thin wrappers, or cleverness.
 - Push logic toward the layer, package, service, helper, or model that already owns the concept.
+- Treat hack-like shortcuts as ownership findings: impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, and write-then-fix-up flows let behavior look correct while the invariant drifts away from its owner. Separate them from bounded intentional exceptions, and never mistake defensive handling of genuinely external input for papering over an impossible internal state. [references/shortcut-lenses.md](references/shortcut-lenses.md) holds the lenses, evidence bar, and exception rules.
 - Question optionality, casts, `any`, `unknown`, loose object shapes, conflated flags or predicates overloading distinct states, and missing-vs-empty sentinel collapse (`null`/`undefined` coerced into `""`/`[]`) that hide an invariant.
 - Flag duplicated logic, bespoke helpers, pass-through abstractions, serialized orchestration, and partial-update flows that add reasoning cost.
 - Before prescribing removal or flattening of branches, modes, locks, initiation-time context capture, restoration, backfill, rollback, or cache-invalidation paths, or serialized orchestration, verify they are not load-bearing for concurrency, ordering, staleness, failure recovery, or lifecycle isolation. Never propose a `Simpler path` that trades structural neatness for broken runtime invariants.
@@ -71,8 +71,8 @@ In maintained source, a physical line count (`wc -l`) of `>= 350` lines triggers
 
 ### Recursive Sweep
 
-1. Inventory the scope: changed and untracked files with baseline and current physical line counts (`wc -l`), ownership boundaries, touched tests and config, and non-source or generated/vendored exclusions. Partition large or multi-subsystem scopes upfront by behavior or ownership area so context pressure never causes silent truncation.
-2. Seed a candidate frontier from every meaningful changed area: file growth, new branches, helpers, abstractions, types, imports and exports, async orchestration, persistence paths, UI state, tests, and duplicated blocks.
+1. Inventory the scope: changed and untracked files with baseline and current physical line counts (`wc -l`), touched tests and config, non-source or generated/vendored exclusions, and every touched ownership boundary (helper, hook, service, adapter, middleware, cache, serializer, validator, store, permission gate, lifecycle path, config default, feature flag, invariant, or extension point), each of which needs a coverage row even when it yields no finding. Partition large or multi-subsystem scopes upfront by behavior or ownership area so context pressure never causes silent truncation.
+2. Seed a candidate frontier from every meaningful changed area: file growth, new branches, helpers, abstractions, types, imports and exports, async orchestration, persistence paths, UI state, tests, duplicated blocks, and new fallbacks, guards, retries, special cases, or paths around a shared boundary. Read [references/shortcut-lenses.md](references/shortcut-lenses.md) before the sweep and apply the lenses that match the changed constructs.
 3. Review high-yield candidates first: whole-file and boundary issues, then abstraction and ownership, then local branch and helper simplifications.
 4. Trace each candidate inward through local control flow and outward through callers, callees, public or upstream contracts, tests, and canonical helpers:
    - Inspect cross-module and upstream contracts both to discover duplicate ownership or wrong abstraction boundaries and to verify whether extra guards, shapes, or indirection are externally required.
@@ -89,6 +89,7 @@ Account for every changed structural area and frontier item in the report's cove
 - Report every distinct structural finding in scope without a cap; `Must-review now` is only a priority preview.
 - Count one finding per structural failure mode, not per repeated pattern: merge examples that share a cause and remedy, and split findings that affect different owners, state models, type contracts, modules, or decomposition paths.
 - A missing decomposition, helper reuse, or type-boundary cleanup is a finding at its real severity, not a side note.
+- A deliberate, bounded shortcut whose scope, owner, and exit trigger are corroborated outside the diff is an `Intentional exception` coverage row, not a finding; an unbounded or uncorroborated one is a finding.
 
 Severity:
 
@@ -120,6 +121,6 @@ Return a short summary with the report directory, report ID, recommendation, com
 
 ## Fix
 
-Enter this phase only after the authorization gate above is satisfied. Read [references/fix-workflow.md](references/fix-workflow.md) completely, then verify, repair, and account for only the selected findings. The completed report stays fixed review input; the fix phase reports against it in a concise Markdown summary.
+Enter this phase only after the authorization gate above is satisfied. Read [references/fix-workflow.md](references/fix-workflow.md) completely, then verify and repair only the selected findings while giving every finding in the source a disposition. Before changing a fallback, guard, workaround, or competing abstraction, verify its current owner and any bounded intentional exception it touches, as [references/shortcut-lenses.md](references/shortcut-lenses.md) describes, so a necessary guard is never removed blindly. The completed report stays fixed review input; the fix phase reports against it in a concise Markdown summary.
 
 Never start an automatic review-fix-review loop. When structural refactoring modifies stateful, concurrent, locking, async-lifecycle, or cross-boundary ownership code with `0%` direct test coverage or under single-turn `review + fix` hot context, include a bounded, fresh-context delta re-scan recommendation in the fix summary (as specified in [references/fix-workflow.md](references/fix-workflow.md)). A post-fix review runs only when the user asks for one: scope it to the implementation delta and the boundaries it touched, record `Parent report` and `Inherited settlements`, and carry forward settled intent and disproved claims unless the relevant code or evidence changed.

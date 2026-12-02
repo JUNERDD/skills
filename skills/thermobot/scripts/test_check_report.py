@@ -603,6 +603,23 @@ class CheckReportTest(unittest.TestCase):
         self.assertIn("is Not covered but Evidence / next step is empty", text)
         self.assertIn("F2 is indexed but not referenced in the coverage ledger", text)
 
+    def test_intentional_exception_requires_bounding_evidence(self):
+        exception_row = (
+            "| `legacy-id-shim` | `initial inventory` | `src/shim.js` | `Intentional exception` | "
+            "`v1 clients only; owner billing; remove after v1 sunset; migration note docs/v2.md` |"
+        )
+        write_report(self.root, {}, "Pass", coverage=[exception_row])
+        self.assertEqual(self.problems(), [])
+
+        self.reset_root()
+        write_report(
+            self.root,
+            {},
+            "Pass",
+            coverage=["| `legacy-id-shim` | `initial inventory` | `src/shim.js` | `Intentional exception` | `` |"],
+        )
+        self.assertIn("is Intentional exception but Evidence / next step does not name", "\n".join(self.problems()))
+
     # --- P1/P2: empty files.md, split-ledger link check, README contract/placeholders/Must-review ---
 
     def test_empty_files_ledger_and_unlinked_split_ledgers_caught(self):

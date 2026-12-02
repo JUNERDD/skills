@@ -39,14 +39,8 @@ If you are deciding what to install, start here:
 - [`multitask-coordinator`](#multitask-coordinator) - coordinate multi-step work across subagents and sub-task sessions with hierarchical task and decision ownership
 - [`plan-mode`](#plan-mode) - create editable implementation plans within the requested scope
 - [`debug`](#debug) - batch broad first-pass breakpoints, then prove, repair, and verify runtime bugs
-- [`bugbot`](#bugbot) - persist introduced-bug reports, then recognize report-repair intent
-- [`code-review`](#code-review) - run product-grounded deep reviews with bounded report lineage
-- [`thermobot`](#thermobot) - write harsh structural quality reports, then resolve the findings you want fixed
-- [`receiving-code-review`](#receiving-code-review) - trace findings end to end, preserve intent, and resolve confirmed items without recursive review loops
-- [`hack-review`](#hack-review) - review whether an implementation relies on brittle hack-like shortcuts
-- [`receiving-hack-review`](#receiving-hack-review) - consume a hack-review report and verify each finding before changing code
-- [`regression-review`](#regression-review) - review code changes for user-visible behavioral regressions
-- [`receiving-regression-review`](#receiving-regression-review) - consume a regression-review report and verify each finding before changing code
+- [`bugbot`](#bugbot) - persist introduced-bug and user-visible regression reports, then recognize report-repair intent
+- [`thermobot`](#thermobot) - write harsh structural and hack-like shortcut reports, then resolve the findings you want fixed
 - [`artifact-template-soft-focus-color-haze`](#artifact-template-soft-focus-color-haze) - create restrained abstract color-haze images from mode-specific style references
 - [`youtube-analysis`](#youtube-analysis) - analyze YouTube channels and videos, or source a creator shortlist from a brief, with vidIQ and the YouTube Data API after dependency and credit checks
 
@@ -96,13 +90,7 @@ npx skills@latest add JUNERDD/skills --skill composable-components
 npx skills@latest add JUNERDD/skills --skill find-local-skill
 npx skills@latest add JUNERDD/skills --skill github-context7-research
 npx skills@latest add JUNERDD/skills --skill bugbot
-npx skills@latest add JUNERDD/skills --skill code-review
 npx skills@latest add JUNERDD/skills --skill thermobot
-npx skills@latest add JUNERDD/skills --skill receiving-code-review
-npx skills@latest add JUNERDD/skills --skill hack-review
-npx skills@latest add JUNERDD/skills --skill receiving-hack-review
-npx skills@latest add JUNERDD/skills --skill regression-review
-npx skills@latest add JUNERDD/skills --skill receiving-regression-review
 npx skills@latest add JUNERDD/skills --skill artifact-template-soft-focus-color-haze
 npx skills@latest add JUNERDD/skills --skill youtube-analysis
 ```
@@ -537,9 +525,9 @@ python3 skills/debug/scripts/local_log_collector/main.py \
 
 ### `bugbot`
 
-[`skills/bugbot/`](./skills/bugbot/) uses a two-phase workflow for local branch, commit-range, or uncommitted changes. Detection records the reviewed HEAD, baseline, and change-set fingerprint (noting any unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs into coherent behavior groups with out-of-diff sweeps, applies matching invariant candidate lenses when relevant, and traces affected behavior contracts through relevant callers, state transitions, intermediate outcomes, and failure paths. Important dismissed candidates need concrete evidence that prevents the failure—including non-normal exits and all codebase writers for shared or unkeyed mutable state—while material unresolved assumptions remain coverage gaps. Completion requires accounting for both changed areas and affected behaviors. Every distinct verified bug is persisted in a unique Markdown report with finding IDs, coverage, evidence, and a gate recommendation. The report is detection's only write: reviewed code and Git state remain untouched during that phase.
+[`skills/bugbot/`](./skills/bugbot/) uses a two-phase workflow for local branch, commit-range, or uncommitted changes and replaces the former `regression-review` and `receiving-regression-review` skills. Detection records the reviewed HEAD, baseline, and change-set fingerprint (noting any unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs into coherent behavior groups with out-of-diff sweeps, applies matching invariant candidate lenses when relevant, and traces affected behavior contracts through relevant callers, state transitions, intermediate outcomes, and failure paths. User-visible regressions are bugs too: every touched visible surface (routes, commands, API responses, defaults, loading/error/permission/session behavior, exports, emails, persisted output) gets a ledger row, refactors are checked for source, guard, and output parity, scoped behavior graphs record baseline-versus-after deltas when they clarify a path, and product decisions backed by a source outside the diff are recorded as intentional changes rather than findings. Important dismissed candidates need concrete evidence that prevents the failure—including non-normal exits and all codebase writers for shared or unkeyed mutable state—while material unresolved assumptions remain coverage gaps. Completion requires accounting for both changed areas and affected behaviors. Every distinct verified bug is persisted in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and evidence files. The directory is detection's only write: reviewed code and Git state remain untouched during that phase.
 
-Bugbot recognizes repair intent from the full conversation, including an initial request to review and fix. Once the report is persisted, existing repair authorization carries into the fix phase without another approval round; review-only requests stop at the report. Clear repair intent with no narrower scope covers all unresolved findings in the latest unambiguous report, while semantic references select a subset. Repairs use targeted verification and required repository checks without unnecessary repeated testing. Bugbot still avoids staging, committing, pushing, or silently fixing distinct new issues.
+Bugbot recognizes repair intent from the full conversation, including an initial request to review and fix. Once the report is persisted, existing repair authorization carries into the fix phase without another approval round; review-only requests stop at the report. Clear repair intent with no narrower scope covers all unresolved findings in the latest unambiguous report, while semantic references select a subset; legacy `regression-review` reports and explicitly handed-over PR feedback are also accepted. Before restoring older behavior, repair verifies current inputs, guards, outputs, and intended product changes, and it gives every finding, touched intentional change, and open surface a disposition. Each repair also records a pre-repair snapshot of the working tree, without touching the index or refs, so a later `repair delta` review scans only what the repair changed. Repairs use targeted verification and required repository checks without unnecessary repeated testing. Bugbot still avoids staging, committing, pushing, or silently fixing distinct new issues.
 
 Install:
 
@@ -551,49 +539,24 @@ Best for:
 
 - reviewing current branch changes against an explicit base, merge target, or repository default branch
 - reviewing an explicit commit range or staged, unstaged, and untracked local work against `HEAD`
-- producing a durable Markdown artifact with every introduced production bug, evidence, and detection coverage
+- catching user-visible regressions in journeys, defaults, loading/error/permission/session behavior, and outputs while separating intended product changes
+- producing a durable report directory with every introduced production bug, evidence, and detection coverage
 - repairing and verifying all or selected findings from contextually recognized report-repair intent
 
 Key entry points:
 
 - Detection, report persistence, and intent routing: [`skills/bugbot/SKILL.md`](./skills/bugbot/SKILL.md)
 - Invariant candidate lenses: [`skills/bugbot/references/invariant-lenses.md`](./skills/bugbot/references/invariant-lenses.md)
-- Report template: [`skills/bugbot/references/report-template.md`](./skills/bugbot/references/report-template.md)
+- User-visible behavior, behavior graphs, and intentional changes: [`skills/bugbot/references/visible-behavior.md`](./skills/bugbot/references/visible-behavior.md)
+- Report directory template: [`skills/bugbot/references/report-template.md`](./skills/bugbot/references/report-template.md)
 - Report-scoped repair workflow: [`skills/bugbot/references/fix-workflow.md`](./skills/bugbot/references/fix-workflow.md)
 - Optional runtime metadata: [`skills/bugbot/agents/openai.yaml`](./skills/bugbot/agents/openai.yaml)
 
-### `code-review`
-
-[`skills/code-review/`](./skills/code-review/) turns a generic `/code-review` request into one frozen-scope deep review. It assesses orchestration in the coordinator, delegates when independent analysis or parallel coverage adds material value, requires authoritative expected-behavior evidence before treating product choices as defects, assigns stable semantic issue fingerprints, and persists a validated lineage-aware report. A receiving workflow may produce one implementation-delta post-review, but that generation is terminal and cannot automatically start another receiving cycle. The review phase stays read-only. When the user also requests fixes, it freezes the report before continuing the already-authorized implementation. Invocation is explicit-only: a user must invoke `$code-review`; matching prompts do not activate it automatically.
-
-Install:
-
-```bash
-npx skills@latest add JUNERDD/skills --skill code-review
-```
-
-Best for:
-
-- reviewing PRs, branch diffs, staged changes, working trees, files, or pasted code
-- deciding when parallel specialist subagents add material review value
-- surfacing bugs, regressions, security issues, contract risks, and missing tests before merge
-- distinguishing verified defects from unconfirmed product intent
-- producing a reusable `code-review` artifact with coverage evidence, semantic issue lineage, and a bounded receiving handoff
-
-Key entry points:
-
-- Workflow and guardrails: [`skills/code-review/SKILL.md`](./skills/code-review/SKILL.md)
-- Subagent orchestration: [`skills/code-review/references/subagent-orchestration.md`](./skills/code-review/references/subagent-orchestration.md)
-- Report template: [`skills/code-review/references/report-template.md`](./skills/code-review/references/report-template.md)
-- Report validator: [`skills/code-review/scripts/validate_review_report.py`](./skills/code-review/scripts/validate_review_report.py)
-- Validator regression tests: [`skills/code-review/scripts/test_validate_review_report.py`](./skills/code-review/scripts/test_validate_review_report.py)
-- Optional runtime metadata: [`skills/code-review/agents/openai.yaml`](./skills/code-review/agents/openai.yaml)
-
 ### `thermobot`
 
-[`skills/thermobot/`](./skills/thermobot/) runs a two-phase structural quality gate in one skill and replaces the former `thermo-review` and `receiving-thermo-review` skills. Review resolves the requested scope (including branch-base resolution, review snapshot identity, and explicit notices for unreviewed branch commits or unstaged changes outside narrower scans), sweeps changed areas through a recursive candidate frontier and exhaustive caller/owner checks (marking any `Not covered` area as `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, and persists every distinct finding in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and file-inventory ledgers that a bundled checker keeps consistent, so large reviews stay navigable. The directory is review's only write.
+[`skills/thermobot/`](./skills/thermobot/) runs a two-phase structural quality gate in one skill and replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills. Review resolves the requested scope (including branch-base resolution, review snapshot identity, and explicit notices for unreviewed branch commits or unstaged changes outside narrower scans), sweeps changed areas through a recursive candidate frontier and exhaustive caller/owner checks (marking any `Not covered` area as `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, write-then-fix-up flows) that compare where an invariant is owned with where the change absorbs it, records bounded intentional exceptions separately from findings, and persists every distinct finding in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and file-inventory ledgers that a bundled checker keeps consistent, so large reviews stay navigable. The directory is review's only write.
 
-Fix checks the recorded snapshot for drift, reads only the report files the selected findings need, verifies each against current code, pushes back on stale or incorrect claims with evidence, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, verifies behavior parity with honest direct test-coverage reporting (including `0%`), and returns a disposition ledger against the unchanged report. A request to review and fix continues into repair once the report is persisted; review-only requests stop at the report, and a later message with clear intent to act on an identifiable Thermobot report starts the fix phase without a separate receiving skill. Fixes stay unstaged, and there is no automatic review-fix-review loop (only a bounded fresh-context delta re-scan recommendation for untested stateful or concurrency refactors). Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up intent to act on a Thermobot report during the fix phase and never auto-triggers fresh reviews on generic prompts.
+Fix checks the recorded snapshot for drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions instead of removing necessary guards, pushes back on stale or incorrect claims with evidence, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, verifies behavior parity with honest direct test-coverage reporting (including `0%`), and returns a disposition ledger that accounts for every finding against the unchanged report. A request to review and fix continues into repair once the report is persisted; review-only requests stop at the report, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fixes stay unstaged, and there is no automatic review-fix-review loop (only a bounded fresh-context delta re-scan recommendation for untested stateful or concurrency refactors). Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up intent to act on a Thermobot report during the fix phase and never auto-triggers fresh reviews on generic prompts.
 
 Install:
 
@@ -605,135 +568,19 @@ Best for:
 
 - reviewing whether a change makes the implementation more tangled, oversized, or indirect
 - finding missed simplification, cohesive responsibility splits, canonical-ownership moves, and type-boundary opportunities
+- catching hack-like shortcuts that hide a broken invariant, duplicate an existing owner, or reach around a shared boundary
 - producing a durable report directory with candidate coverage, line-count evidence, and residual blind spots that stays navigable on large reviews
 - resolving all or selected findings through verified, behavior-preserving fixes, evidence-backed waivers, or carry-forward decisions
 
 Key entry points:
 
 - Phase routing, review workflow, and structural standards: [`skills/thermobot/SKILL.md`](./skills/thermobot/SKILL.md)
+- Shortcut lenses and intentional exceptions: [`skills/thermobot/references/shortcut-lenses.md`](./skills/thermobot/references/shortcut-lenses.md)
 - Report directory template: [`skills/thermobot/references/report-template.md`](./skills/thermobot/references/report-template.md)
 - Report-scoped fix workflow: [`skills/thermobot/references/fix-workflow.md`](./skills/thermobot/references/fix-workflow.md)
 - Report consistency checker: [`skills/thermobot/scripts/check_report.py`](./skills/thermobot/scripts/check_report.py)
 - Checker regression tests: [`skills/thermobot/scripts/test_check_report.py`](./skills/thermobot/scripts/test_check_report.py)
 - Optional runtime metadata: [`skills/thermobot/agents/openai.yaml`](./skills/thermobot/agents/openai.yaml)
-
-### `receiving-code-review`
-
-[`skills/receiving-code-review/`](./skills/receiving-code-review/) consumes a `code-review` report or equivalent PR feedback and reconstructs each problem's complete execution chain before assigning a disposition. It carries a claim from its real trigger and entry through guards, state/data propagation, persistence and external effects, failure handling, and terminal impact; preserves authoritative `Intentional` and other settled decisions across review generations; implements only compatible confirmed fixes in the coordinator or through justified delegation; and permits at most one terminal post-implementation review. Existing traces and test results may be reused after checking that they still apply to the current code, inputs, and contracts. Distinct adjacent issues discovered during re-review are returned as provisional residual candidates instead of silently expanding into another review/implementation loop. It preserves the user's Git index unless staging or publishing is explicitly requested. Invocation is explicit-only: a user must invoke `$receiving-code-review`; matching prompts do not activate it automatically.
-
-Install:
-
-```bash
-npx skills@latest add JUNERDD/skills --skill receiving-code-review
-```
-
-Best for:
-
-- re-verifying every `F#`, `T#`, and uncovered `A#` against its complete end-to-end execution chain before changing code
-- formally challenging incorrect, overstated, or stale review claims with evidence
-- protecting authoritative product intent from being reopened without changed code, contract, or evidence
-- fixing confirmed correctness, security, contract, or test issues with proportionate implementation ownership
-- preserving staged work while keeping new fixes unstaged unless publication is requested
-
-Key entry points:
-
-- Workflow and guardrails: [`skills/receiving-code-review/SKILL.md`](./skills/receiving-code-review/SKILL.md)
-- Re-review orchestration: [`skills/receiving-code-review/references/re-review-orchestration.md`](./skills/receiving-code-review/references/re-review-orchestration.md)
-- Disposition template: [`skills/receiving-code-review/references/disposition-template.md`](./skills/receiving-code-review/references/disposition-template.md)
-- Disposition validator: [`skills/receiving-code-review/scripts/validate_disposition_report.py`](./skills/receiving-code-review/scripts/validate_disposition_report.py)
-- Validator regression tests: [`skills/receiving-code-review/scripts/test_validate_disposition_report.py`](./skills/receiving-code-review/scripts/test_validate_disposition_report.py)
-- Optional runtime metadata: [`skills/receiving-code-review/agents/openai.yaml`](./skills/receiving-code-review/agents/openai.yaml)
-
-### `hack-review`
-
-[`skills/hack-review/`](./skills/hack-review/) reviews brittle shortcuts, ownership leaks, and masked root causes. It reports distinct hack risks, justified exceptions, and uncovered boundaries. Without a named scope it prefers staged changes, then the working tree against HEAD. Review-only requests end at the report; already-authorized repairs continue after the report is preserved. Invocation is explicit-only: a user must invoke `$hack-review`; matching prompts do not activate it automatically.
-
-Install:
-
-```bash
-npx skills@latest add JUNERDD/skills --skill hack-review
-```
-
-Best for:
-
-- identifying impossible-state fallbacks that hide a broken invariant
-- flagging symptom-masking patches that do not fix the root cause
-- catching duplicate abstractions or parallel wheels when a stable boundary already exists
-- showing which touched ownership boundaries were reviewed, skipped, or left uncovered
-
-Key entry points:
-
-- Workflow and guardrails: [`skills/hack-review/SKILL.md`](./skills/hack-review/SKILL.md)
-- Report template: [`skills/hack-review/references/report-template.md`](./skills/hack-review/references/report-template.md)
-- Optional runtime metadata: [`skills/hack-review/agents/openai.yaml`](./skills/hack-review/agents/openai.yaml)
-
-### `receiving-hack-review`
-
-[`skills/receiving-hack-review/`](./skills/receiving-hack-review/) verifies reports or equivalent feedback against current ownership and contracts. It accounts for each finding, intentional exception, and coverage gap, reconciles stale claims per item, and continues independent authorized fixes while preserving necessary external-input guards, source feedback, and unrelated work. Follow-up review is bounded to affected changes when justified, without recursive receiving cycles. Invocation is explicit-only: a user must invoke `$receiving-hack-review`; matching prompts do not activate it automatically.
-
-Install:
-
-```bash
-npx skills@latest add JUNERDD/skills --skill receiving-hack-review
-```
-
-Best for:
-
-- re-checking that a hack report matches the exact requested review scope
-- fixing ownership problems without mechanically deleting necessary guards
-- narrowing or disproving hack findings with stronger code-path evidence
-- closing or explicitly carrying forward `Not covered` ownership boundaries from the coverage ledger
-
-Key entry points:
-
-- Workflow and guardrails: [`skills/receiving-hack-review/SKILL.md`](./skills/receiving-hack-review/SKILL.md)
-- Optional runtime metadata: [`skills/receiving-hack-review/agents/openai.yaml`](./skills/receiving-hack-review/agents/openai.yaml)
-
-### `regression-review`
-
-[`skills/regression-review/`](./skills/regression-review/) reviews user-visible behavioral regressions, separating intended product changes from defects and recording coverage gaps. It uses direct path and output evidence for simple flows, adding scoped behavior graphs when they clarify risk. Review-only requests end at the report; already-authorized repairs continue after the report is preserved. Invocation is explicit-only: a user must invoke `$regression-review`; matching prompts do not activate it automatically.
-
-Install:
-
-```bash
-npx skills@latest add JUNERDD/skills --skill regression-review
-```
-
-Best for:
-
-- checking whether a refactor or feature work breaks user-facing flows
-- auditing changed defaults, loading states, retries, ordering, or exported output
-- tracing changed inputs, guards, transforms, and outputs through scoped behavior graphs
-- writing a review artifact that keeps severity aligned with the strongest unresolved finding while showing full reviewed coverage
-
-Key entry points:
-
-- Workflow and guardrails: [`skills/regression-review/SKILL.md`](./skills/regression-review/SKILL.md)
-- Report template: [`skills/regression-review/references/report-template.md`](./skills/regression-review/references/report-template.md)
-- Optional runtime metadata: [`skills/regression-review/agents/openai.yaml`](./skills/regression-review/agents/openai.yaml)
-
-### `receiving-regression-review`
-
-[`skills/receiving-regression-review/`](./skills/receiving-regression-review/) verifies findings, graph evidence, intended changes, and coverage against current behavior and product requirements. It reconciles stale claims per item and continues authorized fixes while preserving intended behavior and source feedback. It accounts for unresolved gate items and bounds justified follow-up review to affected changes without recursive receiving cycles. Invocation is explicit-only: a user must invoke `$receiving-regression-review`; matching prompts do not activate it automatically.
-
-Install:
-
-```bash
-npx skills@latest add JUNERDD/skills --skill receiving-regression-review
-```
-
-Best for:
-
-- re-checking a regression gate against the current diff and baseline
-- reconciling behavior-graph deltas with findings and coverage rows
-- fixing only proven user-visible regressions instead of blindly following review comments
-- separating real regressions from intentional product deltas with stronger evidence
-- closing or explicitly carrying forward `Not covered` user-visible surfaces from the coverage ledger
-
-Key entry points:
-
-- Workflow and guardrails: [`skills/receiving-regression-review/SKILL.md`](./skills/receiving-regression-review/SKILL.md)
-- Optional runtime metadata: [`skills/receiving-regression-review/agents/openai.yaml`](./skills/receiving-regression-review/agents/openai.yaml)
 
 ### `artifact-template-soft-focus-color-haze`
 
@@ -821,24 +668,16 @@ When you add more skills later:
     │   └── references/
     │       ├── fix-workflow.md
     │       ├── invariant-lenses.md
-    │       └── report-template.md
-    ├── code-review/
-    │   ├── SKILL.md
-    │   ├── agents/
-    │   │   └── openai.yaml
-    │   ├── references/
-    │   │   ├── report-template.md
-    │   │   └── subagent-orchestration.md
-    │   └── scripts/
-    │       ├── test_validate_review_report.py
-    │       └── validate_review_report.py
+    │       ├── report-template.md
+    │       └── visible-behavior.md
     ├── thermobot/
     │   ├── SKILL.md
     │   ├── agents/
     │   │   └── openai.yaml
     │   ├── references/
     │   │   ├── fix-workflow.md
-    │   │   └── report-template.md
+    │   │   ├── report-template.md
+    │   │   └── shortcut-lenses.md
     │   └── scripts/
     │       ├── check_report.py
     │       └── test_check_report.py
@@ -895,12 +734,6 @@ When you add more skills later:
     │   ├── SKILL.md
     │   └── agents/
     │       └── openai.yaml
-    ├── hack-review/
-    │   ├── SKILL.md
-    │   ├── agents/
-    │   │   └── openai.yaml
-    │   └── references/
-    │       └── report-template.md
     ├── mr/
     │   ├── SKILL.md
     │   ├── agents/
@@ -915,30 +748,6 @@ When you add more skills later:
     │       ├── durable-subtasks.md
     │       ├── ephemeral-shared-memory.md
     │       └── scheduler-audit.md
-    ├── receiving-code-review/
-    │   ├── SKILL.md
-    │   ├── agents/
-    │   │   └── openai.yaml
-    │   ├── references/
-    │   │   ├── disposition-template.md
-    │   │   └── re-review-orchestration.md
-    │   └── scripts/
-    │       ├── test_validate_disposition_report.py
-    │       └── validate_disposition_report.py
-    ├── receiving-hack-review/
-    │   ├── SKILL.md
-    │   └── agents/
-    │       └── openai.yaml
-    ├── receiving-regression-review/
-    │   ├── SKILL.md
-    │   └── agents/
-    │       └── openai.yaml
-    ├── regression-review/
-    │   ├── SKILL.md
-    │   ├── agents/
-    │   │   └── openai.yaml
-    │   └── references/
-    │       └── report-template.md
     ├── split-commits/
     │   ├── SKILL.md
     │   └── agents/
