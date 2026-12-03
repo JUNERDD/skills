@@ -4,6 +4,13 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.26] - 2026-12-03
+
+### Changed
+
+- Let multitask-coordinator durable sub-tasks coordinate as bounded sub-roots: each brief fixes the session's role as a leaf or a sub-root, and a sub-root, appointed only when its piece clears the subplanner bar, runs the same scheduling loop inside its own branch and granted decision domains with its own shared memory, reports shared decision gaps instead of settling them, and starts no sessions the user did not ask for.
+- Add role misassignment and sub-root overreach checks to the multitask-coordinator scheduler audit, and sync README and English/Chinese website catalog copy.
+
 ## [0.2.25] - 2026-12-02
 
 ### Changed
