@@ -1,7 +1,7 @@
 interface:
   display_name: "Multitask Coordinator"
   short_description: "Coordinate subagents and sub-task sessions"
-  default_prompt: "Use $multitask-coordinator to build a task and decision graph, run each node locally, as a subagent, or as a durable sub-task session with a self-contained brief, assign hierarchical ownership, materialize owned ephemeral shared memory when needed, dispatch safe ready work, route conflicts, and integrate evidence into a verified result."
+  default_prompt: "Use $multitask-coordinator to build a task and decision graph, run each node locally, as a subagent, or as a durable sub-task session with a self-contained brief that keeps it a leaf or appoints it a bounded sub-root, assign hierarchical ownership, materialize owned ephemeral shared memory when needed, dispatch safe ready work, route conflicts, and integrate evidence into a verified result."
 
 policy:
   allow_implicit_invocation: false

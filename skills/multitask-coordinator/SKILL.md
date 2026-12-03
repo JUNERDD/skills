@@ -1,6 +1,6 @@
 ---
 name: multitask-coordinator
-description: Coordinate non-trivial parallel or dependent work through hierarchical subagents and durable sub-task sessions, with clear decision and write ownership and evidence-based integration, including handing a self-contained piece of work off to its own session with a complete brief. Use only when the user explicitly invokes or names `$multitask-coordinator` for coordination, session hand-off, or orchestration audits; do not select it proactively.
+description: Coordinate non-trivial parallel or dependent work through hierarchical subagents and durable sub-task sessions, with clear decision and write ownership and evidence-based integration, including handing a self-contained piece of work off to its own session with a complete brief that may appoint that session to coordinate its piece the same way. Use only when `$multitask-coordinator` is explicitly invoked or named, either by the user for coordination, session hand-off, or orchestration audits, or by a durable sub-task brief that appoints the session as a bounded sub-root; do not select it proactively.
 ---
 
 # Multitask Coordinator
@@ -8,6 +8,8 @@ description: Coordinate non-trivial parallel or dependent work through hierarchi
 Use the root parent as scheduler, root decision owner, integrator, and final verifier. Delegate useful independent work within clear ownership, stable inputs, and bounded context, running each node on the lightest fitting [execution substrate](#execution-substrates). If subagents are unavailable or prohibited, apply the same task, decision, and ownership model locally.
 
 Apply this workflow within higher-priority instructions and the user's current scope and authorization. Planner acceptance is an internal coordination step: it neither expands authorization nor requires renewed user approval for already-authorized work.
+
+When this session was started from a durable sub-task brief that appoints it a bounded sub-root, the brief is the root specification and frozen contract: apply the root parent's duties only within its write boundary and granted decision domains, and return everything else through the report. Read [Run As A Bounded Sub-Root](references/durable-subtasks.md#run-as-a-bounded-sub-root) before framing the run.
 
 ## Core Invariants
 
@@ -19,7 +21,7 @@ Apply this workflow within higher-priority instructions and the user's current s
 6. **Require evidence.** Treat summaries as claims until supported by diffs, paths, logs, tests, screenshots, or concrete artifacts.
 7. **Externalize shared state selectively.** Use owned ephemeral documents when hierarchy, context handoffs, or repeated shared discoveries justify them. Keep one writer per document and pass exact paths instead of broad history.
 8. **Retain final ownership.** The root parent owns objective interpretation, global decisions, sequencing, conflict escalation, integration, validation, cleanup, and user communication.
-9. **Keep durable sub-tasks user-governed.** Start a separate session only when the user asked for separate work; propose it otherwise. Its brief is its frozen contract, its branch is its write boundary, and its report is a claim. Merge, stop, or archive it only on the user's go-ahead.
+9. **Keep durable sub-tasks user-governed.** Start a separate session only when the user asked for separate work; propose it otherwise. Its brief is its frozen contract and fixes its role as a leaf or a bounded sub-root, its branch is its write boundary, and its report is a claim. Merge, stop, or archive it only on the user's go-ahead.
 
 ## Scheduling Loop
 
@@ -47,7 +49,7 @@ For changes to an existing system, include affected existing capabilities and th
 ## Delegation Shapes
 
 - **Explorer:** Map one uncertainty domain read-only.
-- **Subplanner:** Own one exclusive decision domain and its descendant schedule; do not change parent scope or contracts.
+- **Subplanner:** Own one exclusive decision domain and its descendant schedule; do not change parent scope or contracts. On the durable substrate this role is a bounded sub-root.
 - **Contract owner:** Own one shared API, schema, migration, or cross-worker interface.
 - **Implementation worker:** Deliver one coherent leaf result within an exclusive write boundary.
 - **Reviewer or verifier:** Independently inspect intent, risk, or reproducible behavior. Use distinct review questions or information views instead of duplicate prompts.
@@ -65,9 +67,11 @@ Choose a substrate for each node independently of its role:
 
 - **Local:** The root handles it directly under the conditions in [Delegation Shapes](#delegation-shapes).
 - **Subagent:** A bounded worker whose result returns within this run because the root needs it to decide, integrate, or unlock dependents.
-- **Durable sub-task:** A separate session with fresh context that outlives this run, can be opened, steered, or stopped by the user on its own, and ends in its own branch, pull request, or report. Use it only for a task of its own that the user asked to run separately. Read [references/durable-subtasks.md](references/durable-subtasks.md) before choosing its brief, workspace, and base.
+- **Durable sub-task:** A separate session with fresh context that outlives this run, can be opened, steered, or stopped by the user on its own, and ends in its own branch, pull request, or report. Use it only for a task of its own that the user asked to run separately. Read [references/durable-subtasks.md](references/durable-subtasks.md) before choosing its role, brief, workspace, and base.
 
 Size alone does not make a node durable: searching, reading, testing, reviewing, or demonstrating what this run builds stays local or in subagents. When the whole request is to hand one or more self-contained pieces off to their own sessions, the graph is just those nodes: frame them, run the preflight, write each brief, and start them without subplanner or shared-memory machinery.
+
+A durable sub-task is a leaf by default. Appoint it a bounded sub-root, which coordinates its piece with this skill inside its own write boundary, only when that piece would justify a subplanner on its own; see [Choose Its Role](references/durable-subtasks.md#choose-its-role).
 
 ## Ownership, Isolation, And Context
 
@@ -123,7 +127,7 @@ Validation and output:
   consumed decision or contract version; proposals or scope deviations; residual risks.
 ```
 
-A durable sub-task receives the brief in [references/durable-subtasks.md](references/durable-subtasks.md) instead. It carries the same decision, scope, validation, and output fields in a form a fresh session can act on without this conversation.
+A durable sub-task receives the brief in [references/durable-subtasks.md](references/durable-subtasks.md) instead. It carries the same role, delegation, decision, scope, validation, and output fields in a form a fresh session can act on without this conversation.
 
 ## Synthesis And Verification
 

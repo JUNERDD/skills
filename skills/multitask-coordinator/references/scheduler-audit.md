@@ -25,7 +25,7 @@ Capture the smallest useful set of observations:
 - Completion, blocker, failure, cancellation, restart, and retry rates.
 - Reviewer unique findings, duplicate findings, and verification coverage.
 - User-facing approval pauses and repeated validation calls, with their triggering rule or reason.
-- Execution substrate per node; durable sub-tasks started versus requested or proposed; time from a durable sub-task's completion to its inspection and integration; branches left unmerged or unreported.
+- Execution substrate per node; durable sub-tasks started versus requested or proposed; time from a durable sub-task's completion to its inspection and integration; branches left unmerged or unreported; the role given to each durable sub-task and the agents each sub-root dispatched.
 
 Do not optimize worker count in isolation. Optimize intent preservation, end-to-end latency, correctness, coverage, and coordination cost.
 
@@ -82,6 +82,8 @@ Check for these bottlenecks:
 24. **Brief drift:** A durable sub-task brief points back into the conversation, omits accepted decisions or constraints, passes ephemeral run-root paths, or states an unchecked premise.
 25. **Unanchored base:** A durable sub-task branches from a base that lacks the work it builds on, or shares a checkout with an overlapping writer.
 26. **Unreconciled sub-tasks:** A finished durable sub-task's branch goes uninspected, is merged without the user's go-ahead, or has user-steered deviations adopted without reconciliation.
+27. **Role misassignment:** A durable sub-task whose piece needs decomposition gets the leaf role, or a piece dominated by one file, one sequential change, or an unsettled root decision is appointed a sub-root.
+28. **Sub-root overreach:** A sub-root settles decisions outside its granted domains, lets its agents write outside the brief's boundary, reuses the coordinator's shared memory, merges into the coordinator's checkout, or starts durable sub-tasks the user did not ask for.
 
 ## Optimize
 
@@ -102,7 +104,7 @@ Apply only changes that address an observed bottleneck:
 - Use distinct review questions or information views for high-risk changes instead of duplicate review prompts.
 - Preserve healthy workers and use the least disruptive recovery action for blockers or failures.
 - Match verification breadth to risk and run final cross-boundary checks.
-- Reserve durable sub-tasks for user-requested work with its own deliverable; give each a self-contained brief, an isolated workspace on a base that contains its inputs, and a merge gate held by the user.
+- Reserve durable sub-tasks for user-requested work with its own deliverable; give each a self-contained brief, an isolated workspace on a base that contains its inputs, and a merge gate held by the user. Keep it a leaf unless its piece clears the subplanner bar, and bound a sub-root's decisions, writes, and memory in its brief.
 
 ## Scenario Tests
 
@@ -135,6 +137,10 @@ Select scenarios that exercise the changed behavior and adjacent invariants:
 - **Unrequested durable work:** Propose the durable sub-task instead of starting it, and keep the node pending or run it as a subagent.
 - **Uncommitted dependency:** Ask before committing the work a durable sub-task needs, or share the checkout only when its files do not overlap an active writer's.
 - **Parallel durable sub-tasks:** Start one session per sub-task, each brief naming the others' areas as off-limits.
+- **Leaf hand-off:** Leave the skill out of a leaf's brief; the session executes its piece without splitting it across agents.
+- **Decomposable hand-off:** Appoint a sub-root only when its piece holds several independent workstreams inside its own boundary; name `$multitask-coordinator` and the granted decision domains in its brief, and give it an isolated worktree.
+- **Sub-root decision gap:** Inside a sub-root, continue independent work and surface a shared decision gap at the top of the report instead of settling it.
+- **Sub-root closeout:** Integrate worker output onto the sub-root's own branch, clean up its own run root, report what it delegated and how it verified the result, and leave the merge to the coordinator and the user.
 - **User steers a durable sub-task:** Reconcile the deviation through its decision owner at integration instead of assuming the frozen brief still holds.
 - **No completion event:** Observe the node through its branch, pull request, or the user; never poll or claim completion without evidence.
 - **Merge gate:** Merge a durable sub-task's branch only on the user's own go-ahead, name it by full ref, and never push it.
@@ -149,7 +155,7 @@ Report:
 - The constraint limiting effective parallelism.
 - Decision domains, ownership collisions, stale inputs or memory, and conflict routes observed.
 - Shared-memory placement, ownership, injection, retention, and cleanup disposition.
-- Execution substrate choices and each durable sub-task's brief, base, state, and integration disposition.
+- Execution substrate choices and each durable sub-task's role, brief, base, state, and integration disposition.
 - Policy or prompt changes made.
 - Expected effect on latency, correctness, context isolation, and coordination cost.
 - Validation performed.
