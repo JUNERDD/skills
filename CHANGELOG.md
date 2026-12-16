@@ -4,6 +4,14 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.27] - 2026-12-16
+
+### Changed
+
+- Add the English product-motion-film skill for original launch films, feature spots and creative recuts across software, hardware and services.
+- Design hero shots from the surrounding action, choose typography and caption colors for the product, and review each handoff at normal speed.
+- Include a local rendering toolkit, audio and video checks, and installation guides in the English and Chinese website catalogs.
+
 ## [0.2.26] - 2026-12-03
 
 ### Changed
