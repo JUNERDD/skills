@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passage review</title>
+<style>
+:root{color-scheme:dark;font:16px/1.46 system-ui,sans-serif;background:#101111;color:#eee;--tone:#afe6d1;--muted:#afb6b4}
+*{box-sizing:border-box}body{max-width:1360px;margin:auto;padding:clamp(16px,3vw,48px)}
+header,nav,.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+header{justify-content:space-between;margin-bottom:18px}
+main{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(270px,1fr);gap:clamp(16px,3vw,46px)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(20px,2vw,28px);letter-spacing:-.035em}h2{font-size:24px;line-height:1.24;margin:8px 0 18px}
+h3,.label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.11em;font-weight:600}
+p{margin:4px 0 15px}section,article{min-width:0}small{color:var(--muted)}
+button{background:#222525;color:inherit;border:1px solid #333836;border-radius:7px;font:inherit;font-size:14px;padding:9px 14px;cursor:pointer}
+button:hover{background:#303433}button:focus-visible,video:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+button[aria-pressed=true],#replay{border-color:var(--tone);color:#101111;background:var(--tone)}
+nav{margin:6px 0 19px}nav button{font-size:13px;text-align:left}video{display:block;width:100%;height:auto;max-height:64vh;background:#060707;border-radius:7px;object-fit:contain}
+.row{margin:11px 0}output{font:13px ui-monospace,monospace;color:var(--tone);margin-left:auto}
+details{margin-top:18px;border-top:1px solid #333736;padding:16px 0}summary{cursor:pointer}#warn{color:#ffbd86}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,208px),1fr));gap:12px;margin:12px 0 23px}
+.frame{padding:0;border:none;border-radius:5px;overflow:hidden;background:transparent;text-align:left;align-self:start}
+.frame img{width:100%;display:block;max-height:240px;object-fit:contain;background:#090909;border-radius:5px}
+.frame span{display:block;color:var(--tone);font:12px ui-monospace,monospace;padding:7px 0 3px}
+.frame b{display:block;font-weight:450;line-height:1.48}.frame:hover{background:#202422}
+#joins .strip{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#joins span{font-size:11px}
+#joins .hit img{outline:2px solid var(--tone);outline-offset:-2px}
+#marks{padding-top:16px}#range{font-variant-numeric:tabular-nums;color:var(--tone)}
+@media(max-width:840px){main{grid-template-columns:100%}button{font-size:13px;padding:8px}output{margin:0}.strip{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}}
+</style>
+<header><h1>Passage review</h1><span class="label" id="info">Original timing · 1×</span></header>
+<nav aria-label="Passages"></nav>
+<main>
+<section>
+<video playsinline preload="metadata" controls aria-label="Original film"></video>
+<div class="row">
+<button id="replay">Play passage</button><button id="all">Play full film</button>
+<button id="mute">Mute</button><output id="clock"></output>
+</div>
+<p id="warn" role="alert"></p>
+</section>
+<article>
+<small id="range"></small><h2></h2>
+<h3>What carries through</h3><p id="carry"></p>
+<h3>Listen for</h3><p id="sound"></p>
+<small>Watch once with sound, then muted. Can you follow the change through the next action?</small>
+</article>
+</main>
+<section id="marks"><h3>Story beats</h3><div class="strip"></div></section>
+<details><summary>Inspect the handoffs</summary>
+<p><small>These stills come from the decoded frames. The outlined image marks the join. Select a frame to seek the film. Browser seeking is approximate.</small></p>
+<div id="joins"></div></details>
+<script>
+const review=/*REVIEW*/null
+const $=selector=>document.querySelector(selector)
+const v=$('video')
+function button(text,fn){
+  const el=document.createElement('button')
+  el.textContent=text
+  el.addEventListener('click',fn)
+  return el
+}
+function begin({title,media,shots,clock,frames}){
+  const total=clock.length-1, images=new Map(frames.map((n,i)=>[n,'frame-'+String(i).padStart(5,'0')+'.jpg']))
+  document.title=title+' · Passage review'
+  $('h1').textContent=title
+  let index=0,limit=total
+  const stamp=f=>clock[f].toFixed(3)+' s'
+  function seek(f){
+    limit=total
+    v.pause()
+    v.currentTime=(clock[f]+clock[f+1])*.5
+  }
+  function tile(f,note,join){
+    const el=button('',()=>seek(f)),img=new Image(),cap=document.createElement('span')
+    el.className='frame'+(join===f?' hit':'')
+    img.src=images.get(f)
+    img.alt='Frame '+f
+    cap.textContent='F'+f+(note?'  /  '+stamp(f):'')
+    el.append(img,cap)
+    if(note){const t=document.createElement('b');t.textContent=note;el.append(t)}
+    return el
+  }
+  function show(i){
+    index=i
+    const {range:[a,b],name,beats,carry,sound,joins=[]}=shots[i]
+    $('h2').textContent=name
+    $('#range').textContent=stamp(a)+' – '+stamp(b)
+    $('#carry').textContent=carry
+    $('#sound').textContent=sound
+    $('nav').querySelectorAll('button').forEach((el,k)=>el.setAttribute('aria-pressed',String(k===i)))
+    $('#marks .strip').replaceChildren(...beats.map(([f,note])=>tile(f,note)))
+    $('details').hidden=!joins.length
+    $('#joins').replaceChildren(...joins.map(f=>{
+      const row=document.createElement('div')
+      row.className='strip'
+      for(let n=Math.max(0,f-2);n<Math.min(total,f+3);n++)row.append(tile(n,'',f))
+      return row
+    }))
+    seek(a)
+    history.replaceState(null,'','#shot='+(i+1))
+  }
+  function play([a,b]){
+    limit=b
+    v.playbackRate=1
+    v.currentTime=clock[a]
+    v.play().catch(e=>{if(e.name!=='AbortError')$('#warn').textContent=e.message})
+  }
+  function tick(){
+    const t=v.currentTime
+    $('#clock').textContent=t.toFixed(3)+' s'
+    if(!v.paused&&!v.seeking&&limit<total&&t>=clock[limit]){
+      v.pause()
+      limit=total
+    }
+    requestAnimationFrame(tick)
+  }
+  $('#replay').onclick=()=>play(shots[index].range)
+  $('#all').onclick=()=>play([0,total])
+  $('#mute').onclick=()=>{v.muted=!v.muted}
+  v.onvolumechange=()=>{$('#mute').textContent=v.muted?'Unmute':'Mute'}
+  v.onerror=()=>{$('#warn').textContent='Keep the original movie at its relative path and use a browser that supports its codec.'}
+  v.onratechange=()=>{if(v.playbackRate!==1)v.playbackRate=1}
+  shots.forEach(({name},i)=>$('nav').append(button((i+1)+'  '+name,()=>show(i))))
+  v.src=media
+  const pick=Number(new URLSearchParams(location.hash.slice(1)).get('shot'))-1
+  show(Number.isInteger(pick)&&shots[pick]?pick:0)
+  tick()
+}
+if(review)begin(review)
+else $('#warn').textContent='Run scripts/review_heroes.py with your movie and passage notes to prepare this page.'
+</script>
+</html>

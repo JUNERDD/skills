@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review Film</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:2vh 3vw;max-width:1500px;background:#101114;color:#f7f7f9;font:14px system-ui} video{display:block;background:black;width:100%;max-height:71vh}
+nav,aside{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0}
+button,select,label{font:inherit;color:inherit;background:#24272c;border:0;border-radius:7px;padding:9px 12px;cursor:pointer}output{font:14px monospace;margin-right:auto} button:hover,button[aria-current=true]{background:#46474c;box-shadow:inset 0 0 0 1px #84858d}small{color:#c3c3c6;line-height:1.5}
+</style>
+<video controls playsinline preload="auto"></video>
+<nav><output></output><button id="prev">Previous frame</button><button id="next">Next frame</button>
+<select aria-label="Playback speed"><option>1×</option><option>0.5×</option><option>0.25×</option></select>
+<label><input type="checkbox" id="repeat">Loop chapter</label>
+<label><input type="checkbox" id="bare">Hide captions</label></nav>
+<aside></aside><small>Space plays or pauses. Comma and period step one frame back or forward. Watch the entire film at 1× before looping transitions. Verify exact frames against the master.</small>
+<script>
+const plan=/*TIMELINE*/null
+const {fps,count,video,chapters}=plan
+const $=s=>document.querySelector(s), v=$('video')
+v.src=video
+$('#bare').disabled=video==='clean.mp4'
+const frame=()=>Math.min(count-1,Math.floor(v.currentTime*fps+1e-4))
+const seek=i=>{v.currentTime=(Math.min(count-1,Math.max(0,i))+.1)/fps}
+const step=n=>{v.pause();seek(frame()+n)}
+let loop=0
+$('#repeat').disabled=!chapters.length
+const index=i=>chapters.findLastIndex(([at])=>at<=i)
+const buttons=chapters.map(([i,label],j)=>{
+  const b=document.createElement('button')
+  b.textContent=(i/fps).toFixed(2)+'  '+label
+  b.onclick=()=>{loop=j;seek(i)}
+  $('aside').append(b);return b
+})
+$('#prev').onclick=()=>step(-1)
+$('#next').onclick=()=>step(1)
+$('select').onchange=e=>v.playbackRate=parseFloat(e.target.value)
+$('#repeat').onchange=()=>{loop=Math.max(0,index(frame()))}
+$('#bare').onchange=e=>{
+  const i=frame(),playing=!v.paused
+  v.onloadedmetadata=()=>{seek(i);v.playbackRate=parseFloat($('select').value);if(playing)v.play()}
+  v.src=e.target.checked?'clean.mp4':video
+}
+document.onkeydown=e=>{
+  if(e.target.matches('input,select')||e.altKey||e.metaKey||e.ctrlKey)return
+  if(e.target.matches('button')&&e.key===' ')return
+  if(e.key===',')step(-1)
+  if(e.key==='.')step(1)
+  if(e.key===' '){e.preventDefault();v.paused?v.play():v.pause()}
+}
+v.onended=()=>{if($('#repeat').checked){seek(chapters[loop]?.[0]??0);v.play()}}
+let last=-1
+function update(){
+  const i=frame()
+  if(i!==last){
+    last=i
+    $('output').textContent=v.currentTime.toFixed(3)+' s   ·   '+i+' / '+(count-1)
+    buttons.forEach((b,j)=>b.setAttribute('aria-current',String(j===index(i))))
+    if(!v.paused&&$('#repeat').checked&&i>=(chapters[loop+1]?.[0]??count)) seek(chapters[loop]?.[0]??0)
+  }
+  requestAnimationFrame(update)
+}
+update()
+</script></html>
