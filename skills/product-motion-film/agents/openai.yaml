@@ -1,0 +1,4 @@
+interface:
+  display_name: "Product Motion Film"
+  short_description: "Direct, animate, score, and deliver a distinctive product film"
+  default_prompt: "Use $product-motion-film to make a distinctive motion film for this product. Design hero shots from the actual product actions and their context, then storyboard, produce, review at normal speed, and export the full film."

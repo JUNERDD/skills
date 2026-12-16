@@ -963,6 +963,76 @@ export const SKILLS: SkillDetail[] = [
     ],
   },
   {
+    slug: "product-motion-film",
+    title: "Product Motion Film",
+    category: "Motion design",
+    blurb: "Turn a real product interaction into a launch film with original motion, typography, and sound.",
+    lead:
+      "Build a story around the moment a product changes something for its user. Follow it from the first storyboard to a finished cut with sound.",
+    overview:
+      "A voice memo becomes a linked note. An edit on a drawing updates every view. Start with a change the audience can see, then decide where to move the camera, when to hold still, and which sounds help the action read. Use working software, source code, recordings, product assets, or a brief. For an existing film, compare the cuts at normal speed and trace distracting motion or mistimed cues to their source.",
+    bestFor: [
+      "Launching a product or showing one feature in a short film.",
+      "Reconstructing an interaction from a working product while preserving its actual behavior.",
+      "Reworking a flat sequence, a drifting window, an obscured caption, or a mistimed sound cue.",
+    ],
+    workflow: [
+      "Choose the result the viewer needs to see and verify the steps that produce it.",
+      "Try different openings and endings. Design each hero shot around what leads into it and what the next action needs.",
+      "Play the hardest sequence with its soundtrack. Keep the simplest treatment that makes the discovery memorable.",
+      "Choose type for the interface, titles, and captions in context. Sample any caption highlights from the product palette.",
+      "Animate the action inside a stable frame. Match position and speed when an object crosses a cut.",
+      "Watch the full export at normal speed, review it muted, and check the encoded picture and sound before delivery.",
+    ],
+    outputs: [
+      "A shot-by-shot storyboard or a finished film with an editable project and rebuild instructions.",
+      "Caption files, a clean cut, or a side-by-side comparison when requested.",
+      "Timecoded review notes and measurements for the passages checked.",
+    ],
+    guardrails: [
+      "Build each concept from the product. Leave the previous film’s opening, palette, and pacing open to change.",
+      "Label simulated states and compressed waits. Keep private data and live transactions out of demonstrations.",
+      "Check camera and container motion together while letting typing, selection, and other feedback continue.",
+    ],
+    entryPoints: [
+      {
+        label: "Film direction",
+        path: "skills/product-motion-film/SKILL.md",
+        description: "Plan the demonstration, produce the edit, and review the deliverables.",
+      },
+      {
+        label: "Hero shots",
+        path: "skills/product-motion-film/references/hero-shots.md",
+        description: "Develop a striking image from the action in each scene and replay both handoffs at normal speed.",
+      },
+      {
+        label: "Type and color",
+        path: "skills/product-motion-film/references/brand.md",
+        description: "Compare typefaces in the shot and choose legible, product-specific caption colors.",
+      },
+      {
+        label: "Local production",
+        path: "skills/product-motion-film/references/studio.md",
+        description: "Set up the optional renderer, mix sound, and export captioned and clean versions.",
+      },
+      {
+        label: "Stable windows and cards",
+        path: "skills/product-motion-film/references/holds.md",
+        description: "Check the projected corners and track fixed details in the encoded film.",
+      },
+      {
+        label: "Whole-film review",
+        path: "skills/product-motion-film/references/whole-film.md",
+        description: "Compare full cuts at normal speed and line up equivalent actions for closer inspection.",
+      },
+      {
+        label: "Review scripts",
+        path: "skills/product-motion-film/scripts/",
+        description: "Measure frame changes, caption contrast, movement during holds, and audio timing.",
+      },
+    ],
+  },
+  {
     slug: "youtube-analysis",
     title: "youtube-analysis",
     category: "YouTube analytics",

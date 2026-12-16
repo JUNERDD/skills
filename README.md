@@ -41,6 +41,7 @@ If you are deciding what to install, start here:
 - [`bugbot`](#bugbot) - persist introduced-bug and user-visible regression reports, then recognize report-repair intent
 - [`thermobot`](#thermobot) - write harsh structural and hack-like shortcut reports, then resolve the findings you want fixed
 - [`artifact-template-soft-focus-color-haze`](#artifact-template-soft-focus-color-haze) - create restrained abstract color-haze images from mode-specific style references
+- [`product-motion-film`](#product-motion-film) - direct, animate, and review product films with motion and sound drawn from the product
 - [`youtube-analysis`](#youtube-analysis) - analyze YouTube channels and videos, or source a creator shortlist from a brief, with vidIQ and the YouTube Data API after dependency and credit checks
 
 ## 📦 Install
@@ -90,6 +91,7 @@ npx skills@latest add JUNERDD/skills --skill github-context7-research
 npx skills@latest add JUNERDD/skills --skill bugbot
 npx skills@latest add JUNERDD/skills --skill thermobot
 npx skills@latest add JUNERDD/skills --skill artifact-template-soft-focus-color-haze
+npx skills@latest add JUNERDD/skills --skill product-motion-film
 npx skills@latest add JUNERDD/skills --skill youtube-analysis
 ```
 
@@ -584,6 +586,27 @@ Key entry points:
 - Subject-led style reference: [`skills/artifact-template-soft-focus-color-haze/assets/subject-reference.png`](./skills/artifact-template-soft-focus-color-haze/assets/subject-reference.png)
 - Optional runtime metadata: [`skills/artifact-template-soft-focus-color-haze/agents/openai.yaml`](./skills/artifact-template-soft-focus-color-haze/agents/openai.yaml)
 
+### `product-motion-film`
+
+[`skills/product-motion-film/`](./skills/product-motion-film/) turns a working product, source code, a recording, or a brief into a storyboard or a complete motion film. Start with the action that makes the product worth showing. Let the audience see what changed, then build the edit, typography, sound, and transitions around that moment.
+
+```bash
+npx skills@latest add JUNERDD/skills --skill product-motion-film
+```
+
+A hero shot grows out of one scene and leaves something the next scene can use. The skill tests different ways to stage that discovery, then reviews both handoffs at normal speed. A brief might look like this.
+
+> Use $product-motion-film to make a 30-second launch film for this note-taking app. Follow one idea from a voice memo to a linked note. Keep the window still while the text appears. Deliver the film, caption file, and editable project.
+
+For a recut, provide the current export and the source project if available. The review covers timing at normal speed, motion during reading pauses, caption contrast, and sound cues. The optional local renderer uses Node.js, Chrome or Chromium, and FFmpeg. The review scripts use Python and the dependencies listed in each guide.
+
+- [Direction and delivery](./skills/product-motion-film/SKILL.md)
+- [Design hero shots in context](./skills/product-motion-film/references/hero-shots.md)
+- [Product colors and typography](./skills/product-motion-film/references/brand.md)
+- [Local production toolkit](./skills/product-motion-film/references/studio.md)
+- [Steady windows and cards](./skills/product-motion-film/references/holds.md)
+- [Whole-film review](./skills/product-motion-film/references/whole-film.md)
+
 ### `youtube-analysis`
 
 [`skills/youtube-analysis/`](./skills/youtube-analysis/) analyzes YouTube channels and videos by combining the vidIQ MCP server with the official YouTube Data API v3. It first works out what the user needs to learn or decide, rather than matching the request to a fixed task type, and collects only the evidence that answers it. Before anything is spent it checks that both sources are ready, with per-client setup guidance for whatever is missing, and plans vidIQ credits against the live balance: it reuses paid async results, respects a user-stated cap, and asks before expensive calls. Free API scripts pull channel baselines, description audits, sponsor scans, and anonymized comment digests, and composable analysis modules (performance, content, audience, funnel, creator fit, forecast, benchmark, diagnosis, creator sourcing) turn that evidence into a Markdown report that labels inferences and data only the creator can provide. To find creators for a brief, it runs a quota-planned keyword search with competitor reverse lookup, batch-screens the pool against a scorecard derived from the brief, and deep-vets only the top candidates. It works in any MCP-capable agent; the bundled scripts need Python 3.8+. Implicit invocation is enabled: the agent can start it whenever a request depends on real YouTube channel or video data, and users can also invoke `/youtube-analysis` or `$youtube-analysis` directly. The preflight, credit, and quota gates still run before anything is spent.
@@ -738,6 +761,16 @@ When you add more skills later:
     │   └── scripts/
     │       ├── plan_artifact.py
     │       └── test_plan_artifact.py
+    ├── product-motion-film/
+    │   ├── SKILL.md
+    │   ├── agents/
+    │   │   └── openai.yaml
+    │   ├── assets/
+    │   │   ├── compare.html
+    │   │   ├── hero-review.html
+    │   │   └── studio/
+    │   ├── references/
+    │   └── scripts/
     ├── split-commits/
     │   ├── SKILL.md
     │   └── agents/

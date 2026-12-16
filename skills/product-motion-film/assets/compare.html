@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compare films</title>
+<style>
+:root{color-scheme:dark;--base:#141416;--ink:#f4f3f1;--muted:#aaaab4;--hi:#dddcfe}
+*{box-sizing:border-box}body{margin:3vh auto;width:min(95%,1680px);background:var(--base);color:var(--ink);font:14px system-ui,sans-serif}
+h1{font-size:23px;letter-spacing:-.6px;line-height:1.25;margin:0 auto 0 0}header,nav,.bar,aside{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4vw;margin:24px 0 17px}
+video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#050506;border-radius:6px;max-height:60vh}
+section{min-width:0}main:has(section[hidden]){grid-template-columns:minmax(0,1fr)}main:has(section[hidden]) video{aspect-ratio:auto;max-height:66vh}section[data-current=true] video{outline:1px solid #a29df0}
+.bar{margin:9px 0;min-width:0}b{font-size:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;min-width:70px}
+button,label,select{font:inherit;background:#29292e;color:inherit;border:1px solid #38383e;cursor:pointer;padding:9px 13px;border-radius:8px;max-width:100%}
+button:hover,label:hover,select:hover{background:#39393f}button:disabled{opacity:.45;cursor:default}
+#play{font-weight:640;color:#211e32;background:var(--hi);border-color:transparent;min-width:120px}label{padding:5px 10px;font-size:13px;color:#dad9e2}
+input[type=file]{display:none}input[type=range]{width:100%;margin:15px 0 1px;accent-color:var(--hi)}
+input[type=number]{border-radius:5px;background:#202025;border:1px solid #46454f;color:var(--ink);padding:6px 8px;min-width:0;width:90px;font:13px ui-monospace,monospace}
+output,time{font:13px ui-monospace,monospace}time{margin-left:auto}small,p{color:var(--muted);font-size:13px;line-height:1.52}
+p{margin:14px 0}nav{border-top:1px solid #35353a;padding-top:19px}aside{margin:20px 0}aside:empty{display:none}
+aside button{font-size:13px;padding:7px 12px;color:#cdccd6}button[aria-pressed=true]{background:#39334e;border-color:#8f85c8;color:#fff}
+#message{color:#e3cbab;min-height:1.1em}#offset{color:var(--muted);margin-left:auto}
+@media(max-width:740px){body{margin:14px auto}h1{width:100%;font-size:19px}main{grid-template-columns:minmax(0,1fr);margin:10px 0}video{max-height:26vh}.bar{margin:6px 0}input[type=range]{margin-top:7px}button,select{padding:7px 10px}#offset{margin:0}}
+</style></head><body>
+<header><h1>Compare films</h1>
+<select id="mode" aria-label="Comparison mode"><option>Side by side</option><option>Left only</option><option>Right only</option></select>
+<select id="audio" aria-label="Audio source"><option>Left audio</option><option>Right audio</option><option>Mute</option></select>
+<select id="rate" aria-label="Playback speed"><option>1×</option><option>0.5×</option><option>0.25×</option></select></header>
+<main></main>
+<nav><button id="play" disabled>Play together</button><button id="mark">Mark both starts</button><button id="back">Return to marks</button>
+<button id="zero">Whole films</button><output id="offset"></output></nav>
+<aside aria-label="Paired passages"></aside>
+<p id="guide">Choose two local videos. Start with both complete films at 1×. The shorter side holds its last frame while the other finishes. Audio follows the longer side unless muted. Set a start on each side to align similar actions. Switch audio with A, B or M. Space plays and pauses. Double-click either picture for full screen.</p>
+<div id="message" role="status"></div>
+<script>
+const files=/*LOCAL_FILES*/[]
+const passages=/*PASSAGES*/[]
+const initial=/*PLAYER_SETTINGS*/{}
+const $=s=>document.querySelector(s)
+const mode=$('#mode'),audioMenu=$('#audio'),rate=$('#rate'),play=$('#play')
+if(initial.title)document.title=$('h1').textContent=initial.title
+if(initial.matched)$('#guide').textContent+=' Original files are matched to the quieter integrated loudness during playback.'
+audioMenu.selectedIndex=initial.audio??0
+let requested=location.hash,playing=false,anchor=[0,0],active=-1,lastSync=0,token=0,drift=0
+const sides=['Left','Right'].map((name,i)=>{
+  const el=document.createElement('section')
+  el.innerHTML='<div class="bar"><b>No file selected</b><label>'+name+' · Choose<input type="file" accept="video/*"></label></div><video playsinline preload="auto"></video><input type="range" aria-label="'+name+' position" min="0" max="1" step=".001" value="0"><div class="bar"><small>Start (s)</small><input type="number" aria-label="'+name+' start time" min="0" value="0" step=".001"><time>0.000 s</time></div>'
+  $('main').append(el)
+  const get=s=>el.querySelector(s),v=get('video'),pos=get('[type=range]'),start=get('[type=number]'),file=get('[type=file]')
+  const obj={v,el,start,pos,clock:get('time'),end:Infinity,held:false,ready:false}
+  obj.load=(url,label)=>{
+    stop()
+    if(v.src.startsWith('blob:'))URL.revokeObjectURL(v.src)
+    if(url.startsWith('blob:')){
+      sides.forEach(s=>s.level=1)
+      $('#guide').textContent=$('#guide').textContent.split(' Original files are matched')[0]
+    }
+    obj.ready=false;start.value=0;pos.value=0;obj.held=false
+    resetRange();get('b').textContent=label;v.src=url;v.load();apply()
+  }
+  file.onchange=()=>{if(file.files[0])obj.load(URL.createObjectURL(file.files[0]),file.files[0].name)}
+  pos.oninput=()=>{stop();resetRange();if(obj.ready)v.currentTime=Number(pos.value)}
+  start.onchange=()=>{resetRange();start.value=Math.max(0,Math.min(Number(start.value),v.duration||0));rewind()}
+  v.onloadedmetadata=()=>{pos.max=v.duration;start.max=v.duration;obj.ready=true;apply();openLink()}
+  v.onerror=()=>{stop();obj.ready=false;get('b').textContent='Choose the local file to continue';apply()}
+  v.ondblclick=()=>document.fullscreenElement?document.exitFullscreen():v.requestFullscreen?.()
+  v.onended=()=>{obj.held=true;if(running().every(s=>s.held||s.v.ended))stop();else apply()}
+  return obj
+})
+function running(){return mode.selectedIndex===0?sides:[sides[mode.selectedIndex-1]]}
+function resetRange(){
+  active=-1;for(const s of sides){s.end=Infinity;s.held=false}
+  for(const b of document.querySelectorAll('aside button'))b.setAttribute('aria-pressed','false')
+}
+function apply(){
+  const used=running()
+  play.disabled=used.some(s=>!s.ready)
+  play.textContent=playing?'Pause':mode.selectedIndex?'Play':'Play together'
+  const selected=sides[audioMenu.selectedIndex]
+  const source=selected?.held&&used.length===2?used.find(s=>!s.held):selected
+  sides.forEach((s,i)=>{
+    const speed=parseFloat(rate.value)
+    if(s.v.playbackRate!==speed)s.v.playbackRate=speed
+    if(s.v.defaultPlaybackRate!==speed)s.v.defaultPlaybackRate=speed
+    s.el.hidden=!used.includes(s)
+    s.v.muted=source!==s||!used.includes(s)
+    s.v.volume=s.level??Math.min(1,Math.max(0,initial.gains?.[i]??1))
+    s.el.dataset.current=String(!s.v.muted)
+  })
+}
+function stop(){
+  token++;playing=false;sides.forEach(s=>s.v.pause());apply()
+}
+function rewind(){
+  stop()
+  for(const s of sides){s.held=false;if(s.ready)s.v.currentTime=Number(s.start.value)}
+  apply()
+}
+function full(){
+  resetRange();sides.forEach(s=>s.start.value=0);rewind();$('#message').textContent=''
+}
+function choose(index){
+  const pair=passages[index]
+  if(!sides.every(s=>s.ready)){$('#message').textContent='Load both files before selecting a passage.';return}
+  const bounds=[pair.reference,pair.candidate]
+  if(bounds.some(([a,b],i)=>a<0||a>=b||b>sides[i].v.duration+.05)){$('#message').textContent='This passage falls outside a loaded video.';return}
+  resetRange();active=index
+  sides.forEach((s,i)=>{s.start.value=bounds[i][0];s.end=bounds[i][1]})
+  $('aside').children[index].setAttribute('aria-pressed','true');$('#message').textContent='';rewind()
+}
+function openLink(){
+  if(!requested||!sides.every(s=>s.ready))return
+  const match=requested.match(/^#passage=(\d+)$/)
+  requested=''
+  if(match&&passages[Number(match[1])-1])choose(Number(match[1])-1)
+}
+window.addEventListener('hashchange',()=>{requested=location.hash;openLink()})
+function align(now){
+  if(mode.selectedIndex||sides.some(s=>s.held||s.v.seeking||s.v.readyState<3)||now-lastSync<550)return
+  const a=audioMenu.selectedIndex===1?1:0,b=1-a
+  const t=sides[a].v.currentTime-anchor[a]+anchor[b]
+  if(Math.abs(sides[b].v.currentTime-t)>.075){
+    if(++drift>6){sides[b].v.currentTime=Math.max(0,Math.min(t,sides[b].v.duration));lastSync=now;drift=0}
+  }else drift=0
+}
+function tick(now){
+  if(playing){
+    for(const s of running())if(!s.held&&s.v.currentTime>=s.end-.004){s.v.pause();s.held=true;apply()}
+    if(running().every(s=>s.held||s.v.ended))stop()
+    else align(now)
+  }
+  for(const {v,clock,pos,ready,held,end} of sides){
+    if(!ready)continue
+    clock.textContent=(held?'Held · ':'')+v.currentTime.toFixed(3)+' / '+Math.min(v.duration,end).toFixed(3)+' s'
+    pos.value=v.currentTime
+  }
+  const d=sides.map(s=>s.v.currentTime-Number(s.start.value))
+  $('#offset').textContent=mode.selectedIndex?'':sides.every(s=>s.held||s.v.ended)?'Finished':sides.some(s=>s.held)?(audioMenu.selectedIndex===2?'Shorter side held':(sides[0].held?'Left held · Right audio':'Right held · Left audio')):('Offset from marks '+Math.round((d[0]-d[1])*1000)+' ms')
+  requestAnimationFrame(tick)
+}
+mode.onchange=()=>{
+  stop()
+  if(mode.selectedIndex&&audioMenu.selectedIndex!==2)audioMenu.selectedIndex=mode.selectedIndex-1
+  apply()
+}
+audioMenu.onchange=()=>{
+  if(mode.selectedIndex&&audioMenu.selectedIndex!==2&&audioMenu.selectedIndex!==mode.selectedIndex-1){
+    stop();mode.selectedIndex=audioMenu.selectedIndex+1
+  }
+  apply()
+}
+rate.onchange=apply
+$('#mark').onclick=()=>{stop();resetRange();sides.forEach(s=>s.start.value=s.v.currentTime.toFixed(3))}
+$('#back').onclick=rewind
+$('#zero').onclick=full
+play.onclick=async()=>{
+  if(playing)return stop()
+  const used=running()
+  if(used.every(s=>s.held||s.v.ended||s.v.currentTime>=Math.min(s.end,s.v.duration)-.004))rewind()
+  anchor=sides.map(s=>s.v.currentTime);drift=0;lastSync=performance.now()
+  const id=++token
+  $('#message').textContent='';playing=true;apply()
+  try{await Promise.all(used.filter(s=>!s.held&&!s.v.ended).map(s=>s.v.play()))}
+  catch(e){if(id===token){stop();$('#message').textContent='Playback interrupted. Check both files and retry.'}}
+}
+document.onkeydown=e=>{
+  if(e.target.matches('input,select')||e.altKey||e.metaKey||e.ctrlKey)return
+  if(e.key===' '){e.preventDefault();if(!e.repeat)play.click()}
+  const i=['a','b','m'].indexOf(e.key.toLowerCase())
+  if(i>=0){audioMenu.selectedIndex=i;audioMenu.onchange()}
+}
+passages.forEach(({name},i)=>{
+  const b=document.createElement('button')
+  b.textContent=name;b.onclick=()=>choose(i);b.setAttribute('aria-pressed','false')
+  $('aside').append(b)
+})
+files.slice(0,2).forEach((url,i)=>sides[i].load(url,initial.labels?.[i]??decodeURIComponent(url.split('/').pop())))
+apply();requestAnimationFrame(tick)
+</script></body></html>
