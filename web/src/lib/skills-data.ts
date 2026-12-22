@@ -742,7 +742,7 @@ export const SKILLS: SkillDetail[] = [
     lead:
       "A two-phase local-diff reviewer for introduced bugs and user-visible regressions, with durable report directories and low-friction, report-scoped repair.",
     overview:
-      "Use this skill for a defect-first Bugbot workflow over local branch, commit-range, or uncommitted changes; it replaces the former `regression-review` and `receiving-regression-review` skills. Detection records a review snapshot (flagging unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs with out-of-diff sweeps, applies matching invariant candidate lenses, and traces affected behavior contracts through state transitions, intermediate outcomes, and causally relevant dependencies. User-visible regressions count as bugs: every touched visible surface gets a ledger row, refactors are checked for source, guard, and output parity, scoped behavior graphs record baseline-versus-after deltas when they clarify a path, and product decisions backed by a source outside the diff are recorded as intentional changes. Completion accounts for both changed areas and affected behaviors, with concrete exclusion evidence for important dismissed candidates—including non-normal exit paths and all codebase writers for shared or unkeyed mutable state—and explicit gaps for material unresolved assumptions. Every verified production bug is persisted in a unique report directory (an entry README with the findings index, one file per finding, and separate coverage and evidence files); that directory is its only detection-time write. Repair intent is resolved from the full conversation, including an initial request to review and fix. After persistence, continue authorized repairs without another approval round; review-only requests stop at the report. Clear repair intent with no narrower scope selects all unresolved findings in the latest unambiguous report, while semantic references can select a subset; legacy `regression-review` reports and explicitly handed-over PR feedback are also accepted. Repair verifies current inputs, guards, outputs, and intended product changes before restoring older behavior and gives every finding, touched intentional change, and open surface a disposition. Each repair records a pre-repair snapshot so a later `repair delta` review can scan only what the repair changed. Run targeted and required checks without silently fixing distinct new findings or mutating Git publication state.",
+      "Use this skill for a defect-first Bugbot workflow over local branch, commit-range, or uncommitted changes; it replaces the former `regression-review` and `receiving-regression-review` skills. Detection records a review snapshot (flagging unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs with out-of-diff sweeps, applies matching invariant candidate lenses, and traces affected behavior contracts through state transitions, intermediate outcomes, and causally relevant dependencies. The sweep records every plausible candidate, uncertain ones included, before a separate finding bar decides what is reported, dismissed with evidence, or left as a named gap. User-visible regressions count as bugs: every touched visible surface gets a ledger row, refactors are checked for source, guard, and output parity, scoped behavior graphs record baseline-versus-after deltas when they clarify a path, and product decisions backed by a source outside the diff are recorded as intentional changes. Completion accounts for both changed areas and affected behaviors, with concrete exclusion evidence for important dismissed candidates—including non-normal exit paths and all codebase writers for shared or unkeyed mutable state—and explicit gaps for material unresolved assumptions. Every verified production bug is persisted in a unique report directory (an entry README with the findings index, one file per finding, and separate coverage and evidence files); that directory is its only detection-time write. Each finding is rated `high`, `medium`, or `low` by the harm shipping it would do, with the deciding facts stated, and the recommendation follows from those levels. Repair intent is resolved from the full conversation, including an initial request to review and fix. After persistence, continue authorized repairs without another approval round; review-only requests stop at the report. Clear repair intent with no narrower scope selects all unresolved findings in the latest unambiguous report, while semantic references can select a subset; legacy `regression-review` reports and explicitly handed-over PR feedback are also accepted. Repair verifies current inputs, guards, outputs, and intended product changes before restoring older behavior and gives every finding, touched intentional change, and open surface a disposition. Each repair records a pre-repair snapshot so a later `repair delta` review can scan only what the repair changed. Run targeted and required checks without silently fixing distinct new findings or mutating Git publication state.",
     bestFor: [
       "Reviewing current branch work against an explicit base, merge target, or repository default branch.",
       "Reviewing an explicit commit range or staged, unstaged, and untracked local changes against HEAD.",
@@ -769,7 +769,7 @@ export const SKILLS: SkillDetail[] = [
       "Resolve repair intent from current and prior user instructions, preserve review-only scope, and ask only when intent, report, or finding scope remains materially unclear.",
       "Do not cap findings or stop after the highest-severity or easiest bugs.",
       "Do not widen the recursive frontier beyond paths causally connected to the reviewed change.",
-      "Do not call a deliberate product change a regression, and do not restore old behavior merely to silence the report.",
+      "Do not call a deliberate product change a regression, do not restore old behavior merely to silence the report, and do not stack forward patches on a mechanism generating second-order regressions—revert or simplify and verify with `repair delta`.",
       "Do not treat unverified dependency behavior as an excluded failure or infer permission for runtime checks.",
       "Do not stage, commit, push, deploy, or repair distinct new findings without separate authorization.",
     ],
@@ -782,7 +782,7 @@ export const SKILLS: SkillDetail[] = [
       {
         label: "Invariant lenses",
         path: "skills/bugbot/references/invariant-lenses.md",
-        description: "Candidate lenses and precision guardrails for stateful, async, queue, timeout, fallback, and capability-boundary changes.",
+        description: "Candidate lenses for stateful, async, queue, timeout, fallback, and capability-boundary changes, with checks for settling a lens hit.",
       },
       {
         label: "Visible behavior",
@@ -792,12 +792,12 @@ export const SKILLS: SkillDetail[] = [
       {
         label: "Report template",
         path: "skills/bugbot/references/report-template.md",
-        description: "Report directory layout, README index, finding files, coverage ledger, evidence, and self-check.",
+        description: "Report directory layout, README index, finding files, coverage ledger, evidence, and pre-handoff consistency check.",
       },
       {
         label: "Fix workflow",
         path: "skills/bugbot/references/fix-workflow.md",
-        description: "Source validation, disposition ledger, scoped repair, verification, and stopping rules.",
+        description: "Source validation, disposition ledger, scoped repair, anti-snowball convergence gate, verification, and `repair delta` handoff rules.",
       },
       {
         label: "Runtime metadata",
@@ -814,11 +814,11 @@ export const SKILLS: SkillDetail[] = [
     lead:
       "A two-phase structural quality gate: a strict persisted review, then report-scoped, behavior-preserving repair in the same skill.",
     overview:
-      "Use this skill for strict maintainability review; it replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills and takes over the review side of the former `reduce-reinvention` skill. Review resolves the requested scope (including branch-base resolution, snapshot identity, and notices for unreviewed commits or unstaged work outside narrower scans), sweeps a recursive candidate frontier with exhaustive caller and owner checks (marking any `Not covered` area `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses that compare where an invariant is owned with where the change absorbs it (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, write-then-fix-up flows), applies reuse lenses (search the repository, standard library, and declared dependencies for the incumbent, optionally with a bundled diff-focused reinvention scan; classify the duplicate; keep justified divergence), records bounded intentional exceptions separately, and persists every distinct finding in a unique report directory (an entry README, one file per finding, and separate ledgers kept consistent by a bundled checker); that directory is review's only write. Fix checks snapshot drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions, pushes back on stale or incorrect claims, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, and verifies behavior parity with honest direct test-coverage reporting (including `0%`) before returning a disposition ledger that accounts for every finding. A request to review and fix continues into repair once the report is persisted, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up repair intent on a Thermobot report and never auto-triggers fresh reviews on generic prompts.",
+      "Use this skill for strict maintainability review; it replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills and takes over the review side of the former `reduce-reinvention` skill. Review resolves the requested scope (including branch-base resolution, snapshot identity, and notices for unreviewed commits or unstaged work outside narrower scans), sweeps a recursive candidate frontier with exhaustive caller and owner checks, recording every plausible candidate before deciding which are findings (and marking any `Not covered` area `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses that compare where an invariant or boundary is owned with where the change absorbs or places it (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, shared-layer pollution where business or feature logic leaks into shared files or common logic, hidden temporal coupling, write-then-fix-up flows), applies reuse lenses (search the repository, standard library, and declared dependencies for the incumbent, optionally with a bundled diff-focused reinvention scan; classify the duplicate; keep justified divergence), records bounded intentional exceptions separately, and persists every distinct finding in a unique report directory (an entry README, one file per finding, and separate ledgers kept consistent by a bundled checker); that directory is review's only write. Fix checks snapshot drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions, pushes back on stale, incorrect, or shared-layer-polluting claims, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds or leaking feature code into shared files, and verifies behavior parity with honest direct test-coverage reporting (including `0%`) before returning a disposition ledger that accounts for every finding. A request to review and fix continues into repair once the report is persisted, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up repair intent on a Thermobot report and never auto-triggers fresh reviews on generic prompts.",
     bestFor: [
       "Reviewing whether a diff makes the implementation more tangled, oversized, indirect, or hard to extend.",
       "Finding missed code-judo simplifications, cohesive responsibility splits, canonical-ownership moves, and clearer type boundaries.",
-      "Catching hack-like shortcuts that hide a broken invariant, duplicate an existing owner, or reach around a shared boundary.",
+      "Catching hack-like shortcuts that hide a broken invariant, duplicate an existing owner, reach around a shared boundary, or leak business logic into shared files or common logic.",
       "Catching code that reinvents what the repository, standard library, or declared dependencies already provide, while keeping divergence that encodes different domain knowledge.",
       "Producing a report directory that stays navigable on large reviews, then resolving all or selected findings through verified fixes, evidence-backed waivers, or carry-forward decisions.",
     ],
@@ -826,11 +826,11 @@ export const SKILLS: SkillDetail[] = [
       "Set the review scope and baseline (including branch-base resolution, snapshot identity, and notices for unreviewed commits or unstaged work outside narrower scans), preferring staged changes, then the working tree plus untracked files, when the user does not name a scope.",
       "Inventory changed files and line counts; for >= 350-line maintained-source candidates, map responsibilities, dependency seams, and canonical owners.",
       "Seed a recursive candidate frontier from file growth, branches, helpers, abstractions, types, ownership boundaries, orchestration, tests, and duplicated blocks, then trace each candidate inward and outward across callers and owners.",
-      "Apply shortcut lenses to new fallbacks, guards, retries, special cases, helpers, and boundary bypasses, separating bounded intentional exceptions from accidental shortcuts.",
+      "Apply shortcut lenses to new fallbacks, guards, retries, special cases, helpers, boundary bypasses, and feature logic placed into shared files or common logic, separating bounded intentional exceptions and explicit composition roots from ownership drift.",
       "Apply reuse lenses to new helpers, wrappers, services, and adapters: search for the incumbent by concept (optionally with the diff-focused reinvention scan), classify any duplicate, and record justified divergence as reviewed.",
       "Add newly exposed candidates until the frontier reaches a fixed point, or mark any `Not covered` area explicitly and set the report `Incomplete`.",
       "Persist a unique report directory (README index, one file per finding, coverage and file ledgers) and confirm its consistency with the bundled checker.",
-      "When repair is authorized, check snapshot drift, read only the selected findings' files, reverify them against the current invariant owner, protect bounded intentional exceptions, push back on stale or incorrect claims, apply cohesive behavior-preserving fixes without wrong-layer workarounds, verify behavior parity with honest direct test-coverage reporting (including 0%), and recommend a bounded fresh-context delta re-scan for untested stateful or concurrency refactors.",
+      "When repair is authorized, check snapshot drift, read only the selected findings' files, reverify them against the current invariant owner, protect bounded intentional exceptions, push back on stale, incorrect, or shared-layer-polluting claims, apply cohesive behavior-preserving fixes without wrong-layer workarounds or leaking feature code into shared files, verify behavior parity with honest direct test-coverage reporting (including 0%), and recommend a bounded fresh-context delta re-scan for untested stateful or concurrency refactors.",
     ],
     outputs: [
       "A report directory: an entry README with the findings index and gate recommendation, one file per finding, and separate coverage and file ledgers.",
@@ -841,7 +841,7 @@ export const SKILLS: SkillDetail[] = [
       "Keep the review phase read-only apart from its report; repair only within the user's authorization.",
       "Start fresh structural reviews only for explicit `$thermobot` or Thermobot requests; implicit invocation exists solely for follow-up intent on an identifiable Thermobot report, not generic code reviews.",
       "Do not treat passing tests as proof that the implementation is structurally sound.",
-      "Do not accept dense formatting, arbitrary relocation, wrong-layer workarounds, or another count-only tactic as a >= 350-line remedy.",
+      "Do not accept dense formatting, arbitrary relocation, wrong-layer workarounds, feature code parked in shared files, or another count-only tactic as a structural or >= 350-line remedy.",
       "Do not hide user-visible behavior changes behind structural cleanup, and report direct test coverage honestly (including 0%).",
       "Do not rewrite the source report, stage or commit fixes, or start an automatic review-fix-review loop.",
       "Do not remove a fallback or guard before verifying its owner; one that protects a real external, legacy, or compatibility boundary stays.",
@@ -1097,6 +1097,74 @@ export const SKILLS: SkillDetail[] = [
       {
         label: "Runtime metadata",
         path: "skills/youtube-analysis/agents/openai.yaml",
+        description: "Optional agent runtime metadata for this skill.",
+      },
+    ],
+  },
+  {
+    slug: "codex-astra-delegation",
+    title: "codex-astra-delegation",
+    category: "Agent coordination",
+    blurb: "Orchestrate Antigravity subtasks across Carbon or Neon root dispatch, Neon shepherds, Rex-hosted Codex CLI full/fast lanes with concurrency capping and diff summaries, and tier-pinned review.",
+    lead:
+      "A four-role Antigravity delegation workflow pairing Carbon or Neon root architecture and tier-pinned review gates with Neon shepherds driving Codex CLI inside Rex blocks under active concurrency caps, tiered fast/full lanes, and live diff summaries.",
+    overview:
+      "Use this skill when coordinating parallel, durable, or bounded engineering subtasks from Antigravity across `/swarm` or `$multitask-coordinator` while delegating execution to official unmodified Codex CLI (default `gpt-6.3-astra`, configurable via `CODEX_ASTRA_MODEL`) inside daemon-backed Rex terminal blocks. It pairs `$multitask-coordinator`'s subtask discipline with tiered `--lane fast` (low-overhead single-shard execution defaulting `--effort high`) and `--lane full` modes, a file-locked active concurrency cap (`--max-concurrent`, default `3` for Pro subscriptions), bounded turn-level `diff_summary` and copy-paste `inspect_hints`, decoupled `preflight` warnings vs. blockers, real-time `$thermobot` `thermo_pulse` drift steering, and tier-pinned fresh review (Carbon High for default semantic or `$bugbot`; Neon High exclusively for `$thermobot`).",
+    bestFor: [
+      "Delegating Codex CLI execution into daemon-backed Rex terminal windows across `--lane fast` (synchronous) and `--lane full` (always defaulting Codex to `--effort high`, setting other efforts only when explicitly specified by the user, and driving hard problems with `Carbon High`) with bounded `diff_summary` and `inspect_hints`.",
+      "Running parallel `/swarm` shards or `$multitask-coordinator` user-governed durable `leaf` and `bounded sub-root` worktrees with active subscription-safe concurrency capping (`--max-concurrent`), versioned contracts, writer-stop confirmation, and `refs/heads/...` merge gates.",
+      "Pairing subtasks with tier-pinned fresh review (`Carbon High` for default semantic and `$bugbot` defect detection; `Neon High` exclusively for `$thermobot` structural review).",
+      "Consolidating dual-gate (`$thermobot` + `$bugbot`) blocking findings into warm `codex exec resume` rework turns without polluting Git history with `tmp/reviews/`.",
+    ],
+    workflow: [
+      "Inspect dirty state, freeze shared contracts at the Root Dispatcher (Carbon High or Neon), and isolate each subtask into a `workspace:\"share\"` checkout or dedicated `git worktree` branch using functional domain worker names.",
+      "Run `codex_astra_delegate.py preflight` inside the Neon shepherd to verify Rex Server connectivity, `codex` CLI health, read-only auth mode, active concurrency slots, and baseline Git `HEAD` (treating `models_cache.json` drift as non-blocking warnings unless `--strict-model-cache` is passed).",
+      "Execute `codex_astra_delegate.py run` synchronously in `--lane fast` or detached in `--lane full` (default `--effort high`, setting other efforts only if explicitly specified by the user, while routing hard problems to `Carbon High`) under `--max-concurrent` leasing, monitor lean `watch` heartbeats + `thermo_pulse`, and steer drift mid-flight via `steer` or branch via `fork`.",
+      "Verify `git_boundary.ok` and local sanity checks; escalate `BLOCKED` immediately on hard quota, auth, or contract failures instead of silently authoring substitute code in Neon.",
+      "Dispatch tier-pinned fresh read-only reviewers (`gemini-4-carbon-high` for default semantic or `$bugbot`—routing Neon roots via `/swarm` or user-authorized `agentapi` rather than `invoke_subagent`; `gemini-4-neon-high` exclusively for `$thermobot`).",
+      "Consolidate verified blocking regressions into at most two `codex_astra_delegate.py resume --effort high` rounds (each recording non-destructive `pre_rework_tree_sha` -> `post_rework_tree_sha` snapshots and `rework_convergence` widening checks, enforcing `Diff: repair delta` on re-review, and reverting/simplifying instead of stacking patches on second-order regressions), exclude `tmp/reviews/` from commits, and integrate on evidence.",
+    ],
+    outputs: [
+      "File-backed preflight, run, and round-isolated rework manifests (`result.json`, `events.jsonl`, `last_message.json`) with warm `session_id` tracking.",
+      "Schema-validated executor reports detailing changed paths, verification command outcomes, decision gaps, and residual risks.",
+      "Tier-pinned fresh review verdicts (including immutable `tmp/reviews/` `bb-*` or `tb-*` reports when `$bugbot` or `$thermobot` is active) separated from source commits.",
+      "Verified subtask commits on isolated worktree or share branches ready for Root inspection and user-governed integration.",
+    ],
+    guardrails: [
+      "Name Antigravity swarm workers and subagents strictly by functional domain role (such as `billing-shepherd`), never after external tools or vendors (`codex-*`, `astra-*`, `openai-*`).",
+      "Never run `$thermobot` on Carbon or `$bugbot` / default semantic review on Neon; honor strict `Neon High` vs. `Carbon High` reviewer pinning.",
+      "Never allow Astra to commit, switch branches, or mutate Git `HEAD`, never stage `tmp/reviews/`, and honor active `--max-concurrent` subscription limits and official unmodified CLI boundaries.",
+      "Never let Neon silently write substitute business logic when Codex CLI fails or runs out of quota; report `BLOCKED` to the Root Dispatcher and cap rework at two `resume` rounds.",
+    ],
+    entryPoints: [
+      {
+        label: "Workflow",
+        path: "skills/codex-astra-delegation/SKILL.md",
+        description: "Four-role architecture (`Carbon High` driving hard problems, Codex defaulting to `high`), fast/full lanes, CLI usage, reviewer pinning, and pitfalls.",
+      },
+      {
+        label: "Substrate playbooks",
+        path: "skills/codex-astra-delegation/references/substrate-playbooks.md",
+        description: "Concrete wiring for `/swarm` boards, `$multitask-coordinator` subagents, and `agentapi` durable worktrees.",
+      },
+      {
+        label: "Brief & review contracts",
+        path: "skills/codex-astra-delegation/references/brief-and-review-contracts.md",
+        description: "Self-contained templates for Shepherd briefs, Astra prompts, consolidated rework, and tier-pinned reviewers.",
+      },
+      {
+        label: "Executor report schema",
+        path: "skills/codex-astra-delegation/assets/executor_report.schema.json",
+        description: "Strict JSON Schema enforced via `codex exec --output-schema`.",
+      },
+      {
+        label: "Delegation CLI",
+        path: "skills/codex-astra-delegation/scripts/codex_astra_delegate.py",
+        description: "Stdlib `uv run` wrapper (`preflight`, `run --detach`, `watch`, `pulse`, `steer`, `resume`, `fork`, `inspect`) hosting Codex runs in Rex blocks with active concurrency capping, fast/full lanes, bounded diff summaries, and real-time `thermo_pulse` telemetry.",
+      },
+      {
+        label: "Runtime metadata",
+        path: "skills/codex-astra-delegation/agents/openai.yaml",
         description: "Optional agent runtime metadata for this skill.",
       },
     ],
