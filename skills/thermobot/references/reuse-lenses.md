@@ -6,19 +6,19 @@ Finding reusable assets before anything is built belongs to planning, such as th
 
 ## Find The Incumbent
 
-- Search by concept, not only by name: the domain nouns and verbs, signatures, data shapes, error messages, config keys, and the tests that pin the same behavior. Reinvention is often written with different names.
-- Look outward in order of ownership distance: the same module and its siblings, shared packages or design-system code in the repository, the runtime's standard library, and dependencies the project already declares in its manifests. Hand-rolling what a declared dependency or the standard library already provides is reinvention even when no repository code matches.
+- Search by both domain concept and domain-stripped primitive, not only by name: inspect domain nouns and verbs, signatures, data shapes, error messages, config keys, and tests, **and** strip domain-specific wrapper names down to the underlying primitive operation and return shape (for example, a domain-named `normalizeSnapshotId` is often a generic trim-to-non-empty-string helper already provided under a utility name such as `toTrimmedString` or `getTrimmedString`). Reinvention is frequently disguised by renaming a generic primitive after a local field.
+- Look outward in order of ownership distance: the same module and its siblings, the enclosing feature's existing helper/utility catalog, sibling features, shared packages or design-system code in the repository, the runtime's standard library, and dependencies the project already declares in its manifests. Hand-rolling what an enclosing helper, shared package, declared dependency, or the standard library already provides is reinvention even when no symbol name matches.
 - For a broad change, use the bundled scan as an extra candidate generator. It indexes the whole repository but reports only duplicates and copy or fork comments that touch the focused files:
 
   ```bash
   python3 <this skill's folder>/scripts/reinvention_audit.py <repo-root> --focus <changed-path> [--focus <changed-path> ...] --format json
   ```
 
-  Let it print to stdout; review writes nothing but its report directory. Treat its exact copies, near clones, shared symbol names, and copy or fork comments as leads, and list any `focus_not_scanned` path you still need to trace by hand.
+  Let it print to stdout; review writes nothing but its report directory. Treat its exact copies, near clones, shared symbol names, and copy or fork comments as leads, and list any `focus_not_scanned` path you still need to trace by hand. Because the scanner matches whole-file shingles and identical symbol names, short helpers embedded in larger files or renamed incumbents will not appear in its output—never treat an intra-diff duplicate symbol hit as a stopping point without still searching outward for an existing incumbent under primitive or variant names.
 
 ## Classify The Duplicate
 
-Name the class on the finding card, because it decides the remedy and the drift risk:
+Name the class in the finding card's `Evidence`, because it decides the remedy and the drift risk:
 
 - **Exact copy:** the same code in two places.
 - **Near clone:** the same structure with renamed identifiers or tweaked literals.
@@ -46,8 +46,8 @@ In the finding's `Simpler path`, and in the fix phase, prefer the remedy with th
 
 1. **Adopt** the incumbent as-is and delete the new copy.
 2. **Adapt** through the incumbent's existing extension point, such as a parameter, hook, strategy, or configuration it already supports.
-3. **Extend** the incumbent when it owns the concept but lacks one capability, instead of growing a second unit beside it.
-4. **Extract** one shared unit only when at least two in-scope copies pass the divergence test, and place it with the concept's canonical owner rather than in a catch-all `utils`, `helpers`, or `common` module.
+3. **Extend** the incumbent when it owns the concept and lacks one generic capability, instead of growing a second unit beside it; never graft feature-specific business rules or feature-named exports onto a shared, neutral, or dispatching incumbent—add a feature-agnostic extension point or keep the specialization in the owning feature.
+4. **Extract** one shared unit only after the outward incumbent search confirms that no enclosing helper catalog, shared package, standard library API, or declared dependency already satisfies the underlying primitive via `Adopt` or `Adapt`, and only when at least two in-scope copies pass the divergence test. Place the extracted unit with the concept's canonical owner rather than in a catch-all `utils`, `helpers`, or `common` module or an unrelated shared dispatcher, layout shell, or neutral primitive file, and avoid creating thin single-expression wrapper files when directly adopting an incumbent (or keeping a narrow domain guard with its sole owner) leaves fewer moving parts.
 5. **Retire** the older copy when the new unit is the better owner, migrating its callers within approved scope.
 
 A remedy that needs a new dependency, a new shared package, or a move across an unapproved package or layer boundary exceeds repair authorization. Carry it forward as a finding with the proposal instead of half-migrating, and never leave two sources of truth behind.

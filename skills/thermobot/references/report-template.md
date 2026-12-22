@@ -2,6 +2,15 @@
 
 A Thermobot report is a directory, so a large review stays navigable and the fix phase can open only the files it needs. Keep the fixed Markdown headings (`## Report Contract`, `## Scope`, `## Review Snapshot`, `## Findings Index`, `## Ledgers`), bullet keys (`Report type`, `Report ID`, `Reviewed HEAD`, `Input fingerprint`, `Snapshot consistency`, `Completion`, `Recommendation`, `Findings count`, `Must-review now`), card H1 format (`# F<n> <Severity> - <Title>`), card field labels (`Surface`, `Look here first`, `Confidence`, `Impact`, `Structural failure`, `Simpler path`, `Needed context`, `Evidence`), and fixed status/threshold tokens verbatim in English, because `scripts/check_report.py` parses them; prose descriptions may follow the user's language.
 
+## Contents
+
+- Layout
+- README.md: contract, scope, snapshot, findings index, ledgers, verification
+- findings/F<n>.md: one card per finding
+- coverage.md: sources, statuses, and evidence rules
+- files.md: classes, 350-line thresholds, and decision clauses
+- Consistency Check: running the bundled checker
+
 ## Layout
 
 ```text
@@ -75,13 +84,13 @@ Do not pre-assert `check_report.py` `-> OK` inside `README.md` before the check 
 
 ## findings/F<n>.md
 
-Write one file per finding, named by its ID. Keep the heading severity plain (`# F1 Blocker - ...`, replacing `Blocker` with `Major`, `Minor`, or `Question`; the checker also tolerates backticked or bracketed severity). For a `Question`, replace `Simpler path` with `Needed context: [the intent, ownership, or constraint that decides the gate]`. When a diff newly relies on, duplicates, or exposes a structural or ownership flaw in an unchanged helper or shared contract, anchor `primary` in `Look here first` on the changed diff boundary and `secondary` on the unchanged helper or canonical owner.
+Write one file per finding, named by its ID. Keep the heading severity plain (`# F1 Blocker - ...`, replacing `Blocker` with `Major`, `Minor`, or `Question`; the checker also tolerates backticked or bracketed severity). For a `Question`, replace `Simpler path` with `Needed context: [the intent, ownership, or constraint that decides the gate]`. When a diff newly relies on, duplicates, or exposes a structural or ownership flaw in an unchanged helper or shared contract, anchor `primary` in `Look here first` on the changed diff boundary and `secondary` on the unchanged helper or canonical owner; for shared-layer pollution, anchor `primary` at the polluted shared file or shared logic and `secondary` at the owning feature or neutral layer contract. Keep `Simpler path` layer-neutral, as `Findings` in [../SKILL.md](../SKILL.md) requires.
 
 ```markdown
 # F1 Blocker - [Short title]
 
 - Surface: `[file, module, component, API, helper, ownership boundary, state model, type boundary, test, or config]`
-- Look here first: `[primary](/abs/path/file.ts#L10)`, `[secondary](/abs/path/other.ts#L42)`
+- Look here first: [primary](/abs/path/file.ts#L10), [secondary](/abs/path/other.ts#L42)
 - Confidence: `[high, medium, or low]`
 
 Impact: `[one or two sentences: the maintainability, ownership, or future-change cost and why it earns this severity]`
@@ -106,7 +115,7 @@ Account for every changed structural area and every candidate the sweep added, i
 - `Status`:
   - `Finding F#` (multiple findings allowed as `Finding F1, F2`; uppercase `F#`)
   - `Merged into F#` (uppercase `F#`)
-  - `Reviewed - no issue` (requires concrete, non-empty structural evidence in `Evidence / next step`—never dismiss by superficial analogy to legacy sibling code, mode conflation, single-path citation on shared mutable state, unverified pre-existing claims without inspecting baseline code, diff-added or diff-modified comments without corroboration from baseline code, external or repository contracts, unchanged callers, or external requirements and design docs, or passing tests unchecked for test mirages such as pre-matching state, omitted post-reset call counts, over-mocked internal seams, or synthetic sequences skipping real wiring)
+  - `Reviewed - no issue` (requires concrete, non-empty structural evidence in `Evidence / next step`, to the bar that `Dismissing A Candidate` in [../SKILL.md](../SKILL.md) sets)
   - `Intentional exception` (a deliberate, bounded shortcut such as a migration shim or compatibility layer; requires `Evidence / next step` naming its scope, owner, exit trigger, and a corroborating source outside the reviewed diff, as defined in [shortcut-lenses.md](shortcut-lenses.md#intentional-exceptions))
   - `Not review-relevant`
   - `Not covered` (requires a concrete, non-empty blocker plus next step in `Evidence / next step`, and forces `Completion` to start with `Incomplete`)
@@ -125,7 +134,7 @@ Add at least one row (one row per changed or untracked file in scope; for pasted
 
 - `Class`: `source`, `test`, `config`, `docs`, `generated`, or `vendored`.
 - `Threshold`:
-  - `under 350`: `Current lines < 350`.
+  - `under 350`: maintained source with `Current lines < 350`.
   - `crossed 350`: `Baseline lines < 350` and `Current lines >= 350`.
   - `already over 350`: `Baseline lines >= 350` and `Current lines >= 350` (including files that shrank or had minor non-growth touches).
   - `excluded`: non-source classes (`test`, `config`, `docs`, `generated`, `vendored`), lockfiles, snapshots, fixtures, intentionally monolithic external formats, or prior Thermobot reports exempt from the 350-line source gate.
