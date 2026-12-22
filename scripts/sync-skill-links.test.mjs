@@ -101,8 +101,8 @@ function run(
   if (source !== null) {
     args.push('--source', source)
   }
-  if (target !== null) {
-    args.push('--target', target)
+  for (const path of target === null ? [] : [target].flat()) {
+    args.push('--target', path)
   }
   if (state !== null) {
     args.push('--state', state)
@@ -273,7 +273,10 @@ test('equivalent target aliases retain desired links', (t) => {
     realpathSync(join(paths.sourceRoot, 'alpha')),
   )
   const state = JSON.parse(readFileSync(paths.stateFile, 'utf8'))
-  assert.equal(state.targetRoot, realpathSync(physicalTarget))
+  assert.deepEqual(
+    state.targets.map((entry) => entry.root),
+    [realpathSync(physicalTarget)],
+  )
 })
 
 test('state write failures roll back install and sync link mutations', (t) => {
@@ -301,8 +304,234 @@ test('state write failures roll back install and sync link mutations', (t) => {
   assert.match(failedSync.stderr, /(EACCES|permission denied)/i)
   assert.equal(exists(join(paths.targetRoot, 'beta')), false)
   const state = JSON.parse(readFileSync(paths.stateFile, 'utf8'))
-  assert.deepEqual(state.links, ['alpha'])
+  assert.deepEqual(state.targets[0].links, ['alpha'])
   chmodSync(stateDirectory, 0o700)
+})
+
+function twoTargets(paths) {
+  const second = join(paths.root, 'home/.claude/skills')
+  return { first: paths.targetRoot, second, both: [paths.targetRoot, second] }
+}
+
+function readTargets(paths) {
+  return JSON.parse(readFileSync(paths.stateFile, 'utf8')).targets
+}
+
+function assertLinked(paths, targetRoot, name) {
+  assert.equal(
+    realpathSync(join(targetRoot, name)),
+    realpathSync(join(paths.sourceRoot, name)),
+  )
+}
+
+test('one installation reconciles several targets', (t) => {
+  const paths = fixture({ skills: ['alpha', 'beta'] })
+  cleanup(t, paths)
+  const { second, both } = twoTargets(paths)
+  mkdirSync(join(second, 'unmanaged'), { recursive: true })
+
+  run('install', paths, { target: both })
+  rmSync(join(paths.sourceRoot, 'beta'), { recursive: true })
+  writeSkill(paths.sourceRoot, 'gamma')
+  run('sync', paths, { target: null })
+  for (const root of both) {
+    assertLinked(paths, root, 'alpha')
+    assertLinked(paths, root, 'gamma')
+    assert.equal(exists(join(root, 'beta')), false)
+  }
+  assert.equal(run('doctor', paths, { target: null }).stdout.match(/Healthy: 2/g).length, 2)
+
+  rmSync(join(second, 'alpha'))
+  assert.match(
+    run('doctor', paths, { target: null, expectedStatus: 1 }).stderr,
+    /Missing or incorrect skill link: .*\.claude\/skills\/alpha/,
+  )
+  rmSync(second, { recursive: true })
+  run('sync', paths, { target: null })
+  assertLinked(paths, second, 'alpha')
+
+  mkdirSync(join(second, 'unmanaged'))
+  run('uninstall', paths, { target: null })
+  for (const root of both) {
+    assert.equal(exists(join(root, 'alpha')), false)
+    assert.equal(exists(join(root, 'gamma')), false)
+  }
+  assert.equal(exists(join(second, 'unmanaged')), true)
+})
+
+test('a problem in one target leaves every target unchanged', async (t) => {
+  await t.test('collision during install', (t) => {
+    const paths = fixture()
+    cleanup(t, paths)
+    const { first, second, both } = twoTargets(paths)
+    mkdirSync(join(second, 'alpha'), { recursive: true })
+    const result = run('install', paths, { target: both, expectedStatus: 1 })
+    assert.match(result.stderr, /Refusing to replace unmanaged skill entries/)
+    assert.equal(exists(join(first, 'alpha')), false)
+    assert.equal(exists(paths.stateFile), false)
+  })
+
+  await t.test('collision during sync', (t) => {
+    const paths = fixture()
+    cleanup(t, paths)
+    const { first, second, both } = twoTargets(paths)
+    run('install', paths, { target: both })
+    writeSkill(paths.sourceRoot, 'beta')
+    mkdirSync(join(second, 'beta'))
+    run('sync', paths, { target: null, expectedStatus: 1 })
+    assert.equal(exists(join(first, 'beta')), false)
+  })
+
+  await t.test('state write failure', (t) => {
+    const paths = fixture()
+    cleanup(t, paths)
+    const { both } = twoTargets(paths)
+    run('install', paths, { target: both })
+    writeSkill(paths.sourceRoot, 'beta')
+    chmodSync(dirname(paths.stateFile), 0o500)
+    try {
+      run('sync', paths, { target: null, expectedStatus: 1 })
+    } finally {
+      chmodSync(dirname(paths.stateFile), 0o700)
+    }
+    for (const root of both) {
+      assert.equal(exists(join(root, 'beta')), false)
+    }
+  })
+
+  await t.test('invalid second root creates nothing', (t) => {
+    const paths = fixture({ initializeTarget: false })
+    cleanup(t, paths)
+    const { first, second, both } = twoTargets(paths)
+    mkdirSync(dirname(second), { recursive: true })
+    writeFileSync(second, 'not a directory\n')
+    run('install', paths, { target: both, expectedStatus: 1 })
+    assert.equal(exists(first), false)
+  })
+})
+
+test('the installed target set changes only through an explicit install', (t) => {
+  const paths = fixture()
+  cleanup(t, paths)
+  const { first, second, both } = twoTargets(paths)
+  run('install', paths, { target: both })
+
+  run('install', paths, { target: null })
+  assert.equal(readTargets(paths).length, 2)
+
+  for (const commandName of ['sync', 'uninstall']) {
+    const result = run(commandName, paths, { target: second, expectedStatus: 1 })
+    assert.match(result.stderr, /Run install to migrate it/)
+  }
+  assertLinked(paths, first, 'alpha')
+  assertLinked(paths, second, 'alpha')
+
+  run('install', paths, { target: first })
+  assertLinked(paths, first, 'alpha')
+  assert.equal(exists(join(second, 'alpha')), false)
+  assert.equal(readTargets(paths).length, 1)
+})
+
+test('a schema 1 installation gains a target and adopts its existing links', (t) => {
+  const paths = fixture()
+  cleanup(t, paths)
+  const { second, both } = twoTargets(paths)
+  run('install', paths)
+  const { targets, ...state } = JSON.parse(readFileSync(paths.stateFile, 'utf8'))
+  writeFileSync(
+    paths.stateFile,
+    JSON.stringify({
+      ...state,
+      schemaVersion: 1,
+      targetRoot: targets[0].root,
+      links: targets[0].links,
+    }),
+  )
+  assert.match(run('doctor', paths).stdout, /Healthy: 1/)
+
+  mkdirSync(second, { recursive: true })
+  symlinkSync(realpathSync(join(paths.sourceRoot, 'alpha')), join(second, 'alpha'), 'dir')
+  run('install', paths, { target: both })
+  assert.deepEqual(
+    readTargets(paths).map((entry) => entry.links),
+    [['alpha'], ['alpha']],
+  )
+
+  rmSync(join(paths.sourceRoot, 'alpha'), { recursive: true })
+  writeSkill(paths.sourceRoot, 'beta')
+  run('sync', paths, { target: null })
+  assert.equal(exists(join(second, 'alpha')), false)
+  assertLinked(paths, second, 'beta')
+})
+
+test('managed hooks reconcile every target after a commit', (t) => {
+  const paths = fixture()
+  cleanup(t, paths)
+  const { both } = twoTargets(paths)
+  run('install', paths, { source: null, target: both, hooks: true })
+  writeSkill(paths.sourceRoot, 'beta')
+  git(paths, ['add', '.'])
+  git(paths, ['commit', '-m', 'add beta'])
+  for (const root of both) {
+    assertLinked(paths, root, 'beta')
+  }
+})
+
+function addWorktree(paths) {
+  const repoRoot = join(paths.root, 'worktree')
+  git(paths, ['worktree', 'add', '-b', 'side', repoRoot])
+  return { ...paths, repoRoot, sourceRoot: join(repoRoot, 'skills') }
+}
+
+test('a linked worktree does not take over the links', (t) => {
+  const paths = fixture()
+  cleanup(t, paths)
+  const { both } = twoTargets(paths)
+  run('install', paths, { source: null, target: both, hooks: true })
+  git(paths, ['add', '.'])
+  git(paths, ['commit', '-m', 'initial'])
+
+  const worktree = addWorktree(paths)
+  writeSkill(worktree.sourceRoot, 'beta')
+  git(worktree, ['add', '.'])
+  const committed = git(worktree, ['commit', '-m', 'add beta'])
+  assert.doesNotMatch(committed.stderr, /sync failed/)
+  for (const commandName of ['sync', 'doctor']) {
+    const result = run(commandName, worktree, {
+      source: null,
+      target: null,
+      expectedStatus: 1,
+    })
+    assert.match(result.stderr, /not from this linked worktree/)
+  }
+  for (const root of both) {
+    assertLinked(paths, root, 'alpha')
+    assert.equal(exists(join(root, 'beta')), false)
+  }
+
+  git(paths, ['merge', 'side'])
+  for (const root of both) {
+    assertLinked(paths, root, 'beta')
+  }
+  run('doctor', paths, { source: null, target: null })
+})
+
+test('links installed from a worktree sync there and can return to the main checkout', (t) => {
+  const paths = fixture()
+  cleanup(t, paths)
+  git(paths, ['add', '.'])
+  git(paths, ['commit', '-m', 'initial'])
+  const worktree = addWorktree(paths)
+
+  run('install', worktree, { source: null })
+  writeSkill(worktree.sourceRoot, 'beta')
+  run('sync', worktree, { source: null })
+  assertLinked(worktree, paths.targetRoot, 'alpha')
+  assertLinked(worktree, paths.targetRoot, 'beta')
+
+  run('sync', paths, { source: null })
+  assertLinked(paths, paths.targetRoot, 'alpha')
+  assert.equal(exists(join(paths.targetRoot, 'beta')), false)
 })
 
 test('managed hook snapshot is branch-independent and self-diagnosing', (t) => {
