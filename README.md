@@ -596,9 +596,9 @@ Key entry points:
 npx skills@latest add JUNERDD/skills --skill high-fidelity-prototype
 ```
 
-Example request
+Agents that support automatic skill selection can infer the need for a prototype from your goal. You can also invoke `$high-fidelity-prototype` directly.
 
-> Use $high-fidelity-prototype to prototype rescheduling a booking on a phone. Reuse our date picker, simulate the selected slot becoming unavailable, and let me retry without losing my notes. Include replay instructions.
+> Before we build this, let me try rescheduling a booking on my phone. Reuse our date picker, simulate the selected slot becoming unavailable, and let me retry without losing my notes. Include replay instructions.
 
 - [Prototype workflow and verification](./skills/high-fidelity-prototype/SKILL.md)
 - [Native windows, mobile input, and runtime isolation](./skills/high-fidelity-prototype/references/native-prototypes.md)
