@@ -963,6 +963,47 @@ export const SKILLS: SkillDetail[] = [
     ],
   },
   {
+    slug: "high-fidelity-prototype",
+    title: "High Fidelity Prototype",
+    category: "Interaction design",
+    blurb: "Turn a brief, design reference, or existing interface into a prototype you can try and replay.",
+    lead:
+      "Try a proposed interaction at its intended size, from the first action through the result and any retry.",
+    overview:
+      "What happens if the time you picked disappears while you book? Try another slot and see whether your notes survive. The skill builds that kind of interaction with real controls and simulated responses, then checks the result against the design or the existing product.",
+    bestFor: [
+      "Exploring a new flow from a brief, design file, or recording.",
+      "Trying a change to an existing screen while keeping its shortcuts, drafts, and other actions working.",
+      "Checking motion, focus, or window behavior in the environment where people will use it.",
+    ],
+    workflow: [
+      "Choose a design prototype, web renderer, or native app based on what the reviewer needs to judge.",
+      "Run the existing interaction or establish one representative scene from the brief.",
+      "Connect the controls to shared state and simulate external requests at the service boundary.",
+      "Exercise the flow, interrupt it, and replay it at the target size.",
+    ],
+    outputs: [
+      "The requested prototype with editable source and instructions for opening and replaying it.",
+      "A short account of what was reused, adapted, simulated, and verified.",
+    ],
+    guardrails: [
+      "Keep demo controls separate from the proposed interface and test data separate from live accounts.",
+      "Use the target platform to verify system behavior such as window activation or keyboard focus.",
+    ],
+    entryPoints: [
+      {
+        label: "Prototype workflow",
+        path: "skills/high-fidelity-prototype/SKILL.md",
+        description: "Choose a medium, build a coherent interaction, and verify the result.",
+      },
+      {
+        label: "Native prototypes",
+        path: "skills/high-fidelity-prototype/references/native-prototypes.md",
+        description: "Isolate the runtime and test desktop windows, mobile input, and motion.",
+      },
+    ],
+  },
+  {
     slug: "product-motion-film",
     title: "Product Motion Film",
     category: "Motion design",

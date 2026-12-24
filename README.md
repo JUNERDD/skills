@@ -41,6 +41,7 @@ If you are deciding what to install, start here:
 - [`bugbot`](#bugbot) - persist introduced-bug and user-visible regression reports, then recognize report-repair intent
 - [`thermobot`](#thermobot) - write harsh structural and hack-like shortcut reports, then resolve the findings you want fixed
 - [`artifact-template-soft-focus-color-haze`](#artifact-template-soft-focus-color-haze) - create restrained abstract color-haze images from mode-specific style references
+- [`high-fidelity-prototype`](#high-fidelity-prototype) - build and test interactive prototypes from a brief, design reference, or existing product
 - [`product-motion-film`](#product-motion-film) - direct, animate, and review product films with motion and sound drawn from the product
 - [`youtube-analysis`](#youtube-analysis) - analyze YouTube channels and videos, or source a creator shortlist from a brief, with vidIQ and the YouTube Data API after dependency and credit checks
 
@@ -91,6 +92,7 @@ npx skills@latest add JUNERDD/skills --skill github-context7-research
 npx skills@latest add JUNERDD/skills --skill bugbot
 npx skills@latest add JUNERDD/skills --skill thermobot
 npx skills@latest add JUNERDD/skills --skill artifact-template-soft-focus-color-haze
+npx skills@latest add JUNERDD/skills --skill high-fidelity-prototype
 npx skills@latest add JUNERDD/skills --skill product-motion-film
 npx skills@latest add JUNERDD/skills --skill youtube-analysis
 ```
@@ -586,6 +588,21 @@ Key entry points:
 - Subject-led style reference: [`skills/artifact-template-soft-focus-color-haze/assets/subject-reference.png`](./skills/artifact-template-soft-focus-color-haze/assets/subject-reference.png)
 - Optional runtime metadata: [`skills/artifact-template-soft-focus-color-haze/agents/openai.yaml`](./skills/artifact-template-soft-focus-color-haze/agents/openai.yaml)
 
+### `high-fidelity-prototype`
+
+[`skills/high-fidelity-prototype/`](./skills/high-fidelity-prototype/) turns a brief, design reference, or existing interface into a prototype you can try at its intended size. It guides the choice of design tool, web renderer, or native app, preserves existing interactions, and makes clear which results were simulated.
+
+```bash
+npx skills@latest add JUNERDD/skills --skill high-fidelity-prototype
+```
+
+Example request
+
+> Use $high-fidelity-prototype to prototype rescheduling a booking on a phone. Reuse our date picker, simulate the selected slot becoming unavailable, and let me retry without losing my notes. Include replay instructions.
+
+- [Prototype workflow and verification](./skills/high-fidelity-prototype/SKILL.md)
+- [Native windows, mobile input, and runtime isolation](./skills/high-fidelity-prototype/references/native-prototypes.md)
+
 ### `product-motion-film`
 
 [`skills/product-motion-film/`](./skills/product-motion-film/) turns a working product, source code, a recording, or a brief into a storyboard or a complete motion film. Start with the action that makes the product worth showing. Let the audience see what changed, then build the edit, typography, sound, and transitions around that moment.
@@ -761,6 +778,10 @@ When you add more skills later:
     │   └── scripts/
     │       ├── plan_artifact.py
     │       └── test_plan_artifact.py
+    ├── high-fidelity-prototype/
+    │   ├── SKILL.md
+    │   ├── agents/openai.yaml
+    │   └── references/native-prototypes.md
     ├── product-motion-film/
     │   ├── SKILL.md
     │   ├── agents/
