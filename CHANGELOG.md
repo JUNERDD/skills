@@ -4,6 +4,13 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.30] - 2026-12-24
+
+### Changed
+
+- Help agents recognize when a user wants to try a proposed interface, even if the request never mentions a prototype. The high-fidelity-prototype skill now explicitly allows automatic selection.
+- Show how to describe the interaction directly in the README and the English and Chinese skill catalog.
+
 ## [0.2.29] - 2026-12-24
 
 ### Changed
