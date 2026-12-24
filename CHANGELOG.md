@@ -4,6 +4,14 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.29] - 2026-12-24
+
+### Changed
+
+- Add high-fidelity-prototype for interactive web and native prototypes. Reuse existing product components and interactions when source is available, or start from a brief, design, or recording.
+- Include guidance on isolating native prototypes, testing focus and interrupted motion, and distinguishing simulated outcomes from verified behavior.
+- Add installation examples and English and Chinese catalog pages.
+
 ## [0.2.27] - 2026-12-16
 
 ### Changed
