@@ -1,6 +1,10 @@
 ---
 name: high-fidelity-prototype
-description: Build or refine a high-fidelity UI prototype from a brief, design reference, or existing product. Use for clickable flows, replayable interaction or motion studies, and web or native prototypes where layout, input, and state changes matter. Routine production changes and standalone films are outside this workflow.
+description: >-
+  Build and refine high-fidelity UI prototypes. Use when the user wants a
+  realistic preview of a proposed interface to judge how it looks or feels
+  in use. Infer this goal from the conversation, even if the user never
+  mentions a prototype.
 ---
 
 # High Fidelity Prototype

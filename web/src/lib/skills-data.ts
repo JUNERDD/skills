@@ -970,7 +970,7 @@ export const SKILLS: SkillDetail[] = [
     lead:
       "Try a proposed interaction at its intended size, from the first action through the result and any retry.",
     overview:
-      "What happens if the time you picked disappears while you book? Try another slot and see whether your notes survive. The skill builds that kind of interaction with real controls and simulated responses, then checks the result against the design or the existing product.",
+      "“Let me try rescheduling a booking on my phone. If the slot I pick disappears, can I choose another without losing my notes?” Agents that support automatic skill selection can infer the need for a prototype from a request like this. The skill builds the flow with real controls and simulated responses, then checks it against the design or existing product.",
     bestFor: [
       "Exploring a new flow from a brief, design file, or recording.",
       "Trying a change to an existing screen while keeping its shortcuts, drafts, and other actions working.",
