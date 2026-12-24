@@ -1,0 +1,7 @@
+interface:
+  display_name: "Codex Astra Delegation"
+  short_description: "Delegate, watch, steer, and review Codex CLI subtasks via Rex with concurrency capping and fast/full lanes"
+  default_prompt: "Use $codex-astra-delegation to orchestrate bounded (--lane fast) or contract-coupled/long-horizon (--lane full) Codex CLI subtasks via Rex under active concurrency capping (--max-concurrent), live diff summaries and inspect hints, real-time Thermobot structural pulse steering, and tier-pinned fresh review (Carbon High for default semantic or $bugbot; Neon High exclusively for $thermobot)."
+
+policy:
+  allow_implicit_invocation: true

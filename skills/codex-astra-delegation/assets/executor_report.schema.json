@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CodexAstraExecutorReport",
+  "description": "Structured final handoff emitted by Codex CLI (gpt-6.3-astra) to the Neon subtask coordinator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "summary",
+    "consumed_contracts",
+    "changed_files",
+    "structural_quality",
+    "verification_commands",
+    "deviations",
+    "decision_gaps",
+    "residual_risks"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["completed", "blocked", "failed"],
+      "description": "Terminal execution outcome within the assigned subtask boundary."
+    },
+    "summary": {
+      "type": "string",
+      "description": "Concise factual summary of code changes, verified invariants, and contract adherence."
+    },
+    "consumed_contracts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Accepted decision or contract versions consumed from the brief (for stale-contract detection)."
+    },
+    "changed_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Repository-relative paths created, modified, or deleted by this subtask."
+    },
+    "structural_quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reused_incumbents", "ownership_and_350_gate"],
+      "description": "Thermobot-aligned structural self-audit of incumbent reuse, canonical layer ownership, and 350-line physical source compliance.",
+      "properties": {
+        "reused_incumbents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Existing repository, stdlib, or declared-dependency modules/symbols adopted or extended instead of reinvented."
+        },
+        "ownership_and_350_gate": {
+          "type": "string",
+          "description": "Confirmation of canonical layer ownership, shared-layer neutrality, absence of shortcut masking, and <350 physical line compliance (or evidence-backed waiver)."
+        }
+      }
+    },
+    "verification_commands": {
+      "type": "array",
+      "description": "Commands executed to verify build, lint, typecheck, or behavioral tests.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command", "exit_code", "outcome"],
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "exit_code": {
+            "type": "integer"
+          },
+          "outcome": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "deviations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Any deviations from the frozen brief, user-steered changes, or options proposed for shared gaps."
+    },
+    "decision_gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Shared decision gaps, contract changes, or external blockers escalated to the owning planner."
+    },
+    "residual_risks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Remaining risks, 0% direct test coverage paths, or coexistence checks needed at integration."
+    }
+  }
+}

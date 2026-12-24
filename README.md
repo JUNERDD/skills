@@ -6,7 +6,7 @@
 
 Reusable AI agent skills published from a single repository.
 
-Current collection version: [`0.2.27`](./VERSION). Release notes are tracked in [`CHANGELOG.md`](./CHANGELOG.md) and published through GitHub Releases.
+Current collection version: [`0.2.28`](./VERSION). Release notes are tracked in [`CHANGELOG.md`](./CHANGELOG.md) and published through GitHub Releases.
 
 This repository is a skill collection, not a single-skill package. Installable skills live under [`skills/`](./skills/), and each subfolder is meant to be independently installable and expanded over time. The root [`VERSION`](./VERSION) file tracks the published version of the collection as a whole using SemVer; Git tags and GitHub Releases use the `vX.Y.Z` form. Individual tools or subpackages may keep their own runtime versions when needed.
 
@@ -44,6 +44,7 @@ If you are deciding what to install, start here:
 - [`high-fidelity-prototype`](#high-fidelity-prototype) - build and test interactive prototypes from a brief, design reference, or existing product
 - [`product-motion-film`](#product-motion-film) - direct, animate, and review product films with motion and sound drawn from the product
 - [`youtube-analysis`](#youtube-analysis) - analyze YouTube channels and videos, or source a creator shortlist from a brief, with vidIQ and the YouTube Data API after dependency and credit checks
+- [`codex-astra-delegation`](#codex-astra-delegation) - orchestrate Antigravity subtasks across Carbon or Neon root dispatch, Neon shepherds, Rex-hosted Codex CLI (`full` / `fast` lanes with active concurrency capping and live diff summaries), and tier-pinned review
 
 ## 📦 Install
 
@@ -95,6 +96,7 @@ npx skills@latest add JUNERDD/skills --skill artifact-template-soft-focus-color-
 npx skills@latest add JUNERDD/skills --skill high-fidelity-prototype
 npx skills@latest add JUNERDD/skills --skill product-motion-film
 npx skills@latest add JUNERDD/skills --skill youtube-analysis
+npx skills@latest add JUNERDD/skills --skill codex-astra-delegation
 ```
 
 For a live checkout that also works with runtimes which only inspect
@@ -109,7 +111,8 @@ This creates one top-level symlink per skill. Existing skill contents update
 through the links immediately, while managed Git hooks and a pinned synchronizer
 stored outside the checkout reconcile skill additions, removals, and renames.
 The installer refuses name collisions and only removes links recorded as
-belonging to this checkout. See
+belonging to this checkout. Repeat `--target` to serve several runtimes, such as
+`~/.agents/skills` and Claude Code's `~/.claude/skills`, from one installation. See
 [`docs/INSTALL.md`](./docs/INSTALL.md) for migration, hook integration, manual
 sync, and uninstall details.
 
@@ -503,7 +506,7 @@ python3 skills/debug/scripts/local_log_collector/main.py \
 
 ### `bugbot`
 
-[`skills/bugbot/`](./skills/bugbot/) uses a two-phase workflow for local branch, commit-range, or uncommitted changes and replaces the former `regression-review` and `receiving-regression-review` skills. Detection records the reviewed HEAD, baseline, and change-set fingerprint (noting any unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs into coherent behavior groups with out-of-diff sweeps, applies matching invariant candidate lenses when relevant, and traces affected behavior contracts through relevant callers, state transitions, intermediate outcomes, and failure paths. User-visible regressions are bugs too: every touched visible surface (routes, commands, API responses, defaults, loading/error/permission/session behavior, exports, emails, persisted output) gets a ledger row, refactors are checked for source, guard, and output parity, scoped behavior graphs record baseline-versus-after deltas when they clarify a path, and product decisions backed by a source outside the diff are recorded as intentional changes rather than findings. Important dismissed candidates need concrete evidence that prevents the failure—including non-normal exits and all codebase writers for shared or unkeyed mutable state—while material unresolved assumptions remain coverage gaps. Completion requires accounting for both changed areas and affected behaviors. Every distinct verified bug is persisted in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and evidence files. The directory is detection's only write: reviewed code and Git state remain untouched during that phase.
+[`skills/bugbot/`](./skills/bugbot/) uses a two-phase workflow for local branch, commit-range, or uncommitted changes and replaces the former `regression-review` and `receiving-regression-review` skills. Detection records the reviewed HEAD, baseline, and change-set fingerprint (noting any unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs into coherent behavior groups with out-of-diff sweeps, applies matching invariant candidate lenses when relevant, and traces affected behavior contracts through relevant callers, state transitions, intermediate outcomes, and failure paths. The sweep records every plausible candidate, uncertain ones included, before a separate finding bar decides what is reported, dismissed with evidence, or left as a named gap. User-visible regressions are bugs too: every touched visible surface (routes, commands, API responses, defaults, loading/error/permission/session behavior, exports, emails, persisted output) gets a ledger row, refactors are checked for source, guard, and output parity, scoped behavior graphs record baseline-versus-after deltas when they clarify a path, and product decisions backed by a source outside the diff are recorded as intentional changes rather than findings. Important dismissed candidates need concrete evidence that prevents the failure—including non-normal exits and all codebase writers for shared or unkeyed mutable state—while material unresolved assumptions remain coverage gaps. Completion requires accounting for both changed areas and affected behaviors. Every distinct verified bug is persisted in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and evidence files. Each finding is rated `high`, `medium`, or `low` by the harm shipping it would do, with the deciding facts stated, and the recommendation follows from those levels. The directory is detection's only write: reviewed code and Git state remain untouched during that phase.
 
 Bugbot recognizes repair intent from the full conversation, including an initial request to review and fix. Once the report is persisted, existing repair authorization carries into the fix phase without another approval round; review-only requests stop at the report. Clear repair intent with no narrower scope covers all unresolved findings in the latest unambiguous report, while semantic references select a subset; legacy `regression-review` reports and explicitly handed-over PR feedback are also accepted. Before restoring older behavior, repair verifies current inputs, guards, outputs, and intended product changes, and it gives every finding, touched intentional change, and open surface a disposition. Each repair also records a pre-repair snapshot of the working tree, without touching the index or refs, so a later `repair delta` review scans only what the repair changed. Repairs use targeted verification and required repository checks without unnecessary repeated testing. Bugbot still avoids staging, committing, pushing, or silently fixing distinct new issues.
 
@@ -527,14 +530,14 @@ Key entry points:
 - Invariant candidate lenses: [`skills/bugbot/references/invariant-lenses.md`](./skills/bugbot/references/invariant-lenses.md)
 - User-visible behavior, behavior graphs, and intentional changes: [`skills/bugbot/references/visible-behavior.md`](./skills/bugbot/references/visible-behavior.md)
 - Report directory template: [`skills/bugbot/references/report-template.md`](./skills/bugbot/references/report-template.md)
-- Report-scoped repair workflow: [`skills/bugbot/references/fix-workflow.md`](./skills/bugbot/references/fix-workflow.md)
+- Report-scoped repair workflow and anti-snowball convergence gate: [`skills/bugbot/references/fix-workflow.md`](./skills/bugbot/references/fix-workflow.md)
 - Optional runtime metadata: [`skills/bugbot/agents/openai.yaml`](./skills/bugbot/agents/openai.yaml)
 
 ### `thermobot`
 
-[`skills/thermobot/`](./skills/thermobot/) runs a two-phase structural quality gate in one skill and replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills, and takes over the review side of the former `reduce-reinvention` skill. Review resolves the requested scope (including branch-base resolution, review snapshot identity, and explicit notices for unreviewed branch commits or unstaged changes outside narrower scans), sweeps changed areas through a recursive candidate frontier and exhaustive caller/owner checks (marking any `Not covered` area as `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, write-then-fix-up flows) that compare where an invariant is owned with where the change absorbs it, records bounded intentional exceptions separately from findings, checks new helpers and copied blocks for reinvention of what the repository, the standard library, or a declared dependency already provides (classifying the duplicate, testing whether divergence is justified, and choosing between adopt, adapt, extend, extract, or retire, with an optional diff-focused clone scan), and persists every distinct finding in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and file-inventory ledgers that a bundled checker keeps consistent, so large reviews stay navigable. The directory is review's only write.
+[`skills/thermobot/`](./skills/thermobot/) runs a two-phase structural quality gate in one skill and replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills, and takes over the review side of the former `reduce-reinvention` skill. Review resolves the requested scope (including branch-base resolution, review snapshot identity, and explicit notices for unreviewed branch commits or unstaged changes outside narrower scans), sweeps changed areas through a recursive candidate frontier and exhaustive caller/owner checks, recording every plausible candidate before deciding which are findings (and marking any `Not covered` area as `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, shared-layer pollution where business or feature logic leaks into shared files or common logic, hidden temporal coupling, write-then-fix-up flows) that compare where an invariant or boundary is owned with where the change absorbs or places it, records bounded intentional exceptions separately from findings, checks new helpers and copied blocks for reinvention of what the repository, the standard library, or a declared dependency already provides (classifying the duplicate, testing whether divergence is justified, and choosing between adopt, adapt, extend, extract, or retire, with an optional diff-focused clone scan), and persists every distinct finding in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and file-inventory ledgers that a bundled checker keeps consistent, so large reviews stay navigable. The directory is review's only write.
 
-Fix checks the recorded snapshot for drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions instead of removing necessary guards, pushes back on stale or incorrect claims with evidence, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, verifies behavior parity with honest direct test-coverage reporting (including `0%`), and returns a disposition ledger that accounts for every finding against the unchanged report. A request to review and fix continues into repair once the report is persisted; review-only requests stop at the report, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fixes stay unstaged, and there is no automatic review-fix-review loop (only a bounded fresh-context delta re-scan recommendation for untested stateful or concurrency refactors). Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up intent to act on a Thermobot report during the fix phase and never auto-triggers fresh reviews on generic prompts.
+Fix checks the recorded snapshot for drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions instead of removing necessary guards, pushes back on stale, incorrect, or shared-layer-polluting claims with evidence, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds or leaking feature code into shared files, verifies behavior parity with honest direct test-coverage reporting (including `0%`), and returns a disposition ledger that accounts for every finding against the unchanged report. A request to review and fix continues into repair once the report is persisted; review-only requests stop at the report, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fixes stay unstaged, and there is no automatic review-fix-review loop (only a bounded fresh-context delta re-scan recommendation for untested stateful or concurrency refactors). Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up intent to act on a Thermobot report during the fix phase and never auto-triggers fresh reviews on generic prompts.
 
 Install:
 
@@ -546,7 +549,7 @@ Best for:
 
 - reviewing whether a change makes the implementation more tangled, oversized, or indirect
 - finding missed simplification, cohesive responsibility splits, canonical-ownership moves, and type-boundary opportunities
-- catching hack-like shortcuts that hide a broken invariant, duplicate an existing owner, or reach around a shared boundary
+- catching hack-like shortcuts that hide a broken invariant, duplicate an existing owner, reach around a shared boundary, or leak feature-specific business logic into shared files or common logic
 - catching changes that rebuild an existing helper, business rule, or declared dependency, without forcing extraction where divergence is justified
 - producing a durable report directory with candidate coverage, line-count evidence, and residual blind spots that stays navigable on large reviews
 - resolving all or selected findings through verified, behavior-preserving fixes, evidence-backed waivers, or carry-forward decisions
@@ -649,6 +652,31 @@ Key entry points:
 - Analysis modules: [`skills/youtube-analysis/references/analysis-playbooks.md`](./skills/youtube-analysis/references/analysis-playbooks.md)
 - Scripts: [`skills/youtube-analysis/scripts/`](./skills/youtube-analysis/scripts/) (`preflight.py`, `credit_plan.py`, `fetch_youtube.py`, `analyze_metrics.py`, `discover_channels.py`, `screen_channels.py`)
 - Optional runtime metadata: [`skills/youtube-analysis/agents/openai.yaml`](./skills/youtube-analysis/agents/openai.yaml)
+
+### `codex-astra-delegation`
+
+[`skills/codex-astra-delegation/`](./skills/codex-astra-delegation/) coordinates multi-subtask software engineering initiated from Antigravity across `/swarm` and `$multitask-coordinator`. It unites `$multitask-coordinator`'s subtask discipline—substrate selection (in-run vs. user-governed durable sub-tasks), `leaf` vs. `bounded sub-root` roles, premise spot-checks, versioned contracts (`--contract-version`), single-writer stop confirmation, and user-held `refs/heads/...` merge gates—with a Carbon High or Neon (`neon-xhigh` / `neon-high`) root dispatcher, domain-named Neon shepherds driving official unmodified Codex CLI (default `gpt-6.3-astra`, configurable via `CODEX_ASTRA_MODEL`) inside managed Rex terminal blocks across tiered **`--lane full`** and lightweight **`--lane fast`** modes, active concurrency slot capping (`--max-concurrent`, default `3`), bounded turn-level `diff_summary` + `inspect_hints`, real-time `$thermobot`-aligned structural quality telemetry (`thermo_pulse` / `pulse`), mid-flight `steer` and `fork`, and tier-pinned fresh review (Carbon High for default semantic or `$bugbot` defect review; Neon High exclusively for `$thermobot` structural review).
+
+Install:
+
+```bash
+npx skills@latest add JUNERDD/skills --skill codex-astra-delegation
+```
+
+Best for:
+
+- delegating Codex CLI execution into daemon-backed Rex terminal tabs across `--lane fast` (synchronous, zero heartbeat) and `--lane full` (always defaulting Codex to `--effort high`, passing another effort only when explicitly specified by the user, and driving hard architectural/invariant problems with `Carbon High`), with active concurrency capping (`--max-concurrent`), bounded turn-level `diff_summary` + `inspect_hints`, real-time `$thermobot` structural telemetry (`watch` / `pulse`), mid-turn `steer`, and `fork`
+- pairing `/swarm` parallel shards or `$multitask-coordinator` user-governed durable `leaf` / `bounded sub-root` worktrees with versioned contract tracking, dirty-file attribution, single-writer stop confirmation, and Git `HEAD` invariance
+- gating subtask completion with tier-pinned fresh reviewers (`Carbon High` for default semantic and `$bugbot` defect detection; `Neon High` exclusively for `$thermobot` structural review) and capped 2-round `resume` rework
+
+Key entry points:
+
+- Workflow, effort routing, and guardrails: [`skills/codex-astra-delegation/SKILL.md`](./skills/codex-astra-delegation/SKILL.md)
+- `/swarm` and `$multitask-coordinator` playbooks: [`skills/codex-astra-delegation/references/substrate-playbooks.md`](./skills/codex-astra-delegation/references/substrate-playbooks.md)
+- Frozen brief and tier-pinned review templates: [`skills/codex-astra-delegation/references/brief-and-review-contracts.md`](./skills/codex-astra-delegation/references/brief-and-review-contracts.md)
+- Structured executor output schema: [`skills/codex-astra-delegation/assets/executor_report.schema.json`](./skills/codex-astra-delegation/assets/executor_report.schema.json)
+- Delegation CLI, concurrency lease guard, bounded diff summary & rework snapshots, prompt contracts, Rex live controller, real-time Thermobot pulse, and tests: [`skills/codex-astra-delegation/scripts/`](./skills/codex-astra-delegation/scripts/) (`codex_astra_delegate.py`, `codex_concurrency.py`, `codex_diff.py`, `codex_prompts.py`, `codex_live_ctl.py`, `thermo_pulse.py`, `codex_runner.py`, `codex_finalizer.py`, `codex_runtime.py`, `rex_backend.py`, `test_codex_astra_delegate.py`)
+- Optional runtime metadata: [`skills/codex-astra-delegation/agents/openai.yaml`](./skills/codex-astra-delegation/agents/openai.yaml)
 
 ## 🌱 Growing The Repository
 
@@ -796,22 +824,43 @@ When you add more skills later:
     │   ├── SKILL.md
     │   └── agents/
     │       └── openai.yaml
-    └── youtube-analysis/
+    ├── youtube-analysis/
+    │   ├── SKILL.md
+    │   ├── agents/
+    │   │   └── openai.yaml
+    │   ├── references/
+    │   │   ├── analysis-playbooks.md
+    │   │   ├── data-sources.md
+    │   │   └── setup.md
+    │   └── scripts/
+    │       ├── analyze_metrics.py
+    │       ├── credit_plan.py
+    │       ├── discover_channels.py
+    │       ├── fetch_youtube.py
+    │       ├── preflight.py
+    │       ├── screen_channels.py
+    │       └── ytapi.py
+    └── codex-astra-delegation/
         ├── SKILL.md
         ├── agents/
         │   └── openai.yaml
+        ├── assets/
+        │   └── executor_report.schema.json
         ├── references/
-        │   ├── analysis-playbooks.md
-        │   ├── data-sources.md
-        │   └── setup.md
+        │   ├── brief-and-review-contracts.md
+        │   └── substrate-playbooks.md
         └── scripts/
-            ├── analyze_metrics.py
-            ├── credit_plan.py
-            ├── discover_channels.py
-            ├── fetch_youtube.py
-            ├── preflight.py
-            ├── screen_channels.py
-            └── ytapi.py
+            ├── codex_astra_delegate.py
+            ├── codex_concurrency.py
+            ├── codex_diff.py
+            ├── codex_finalizer.py
+            ├── codex_live_ctl.py
+            ├── codex_prompts.py
+            ├── codex_runner.py
+            ├── codex_runtime.py
+            ├── rex_backend.py
+            ├── test_codex_astra_delegate.py
+            └── thermo_pulse.py
 ```
 
 ## ⚖️ License

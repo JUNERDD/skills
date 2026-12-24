@@ -49,7 +49,7 @@ Split the brief into context and task when the host distinguishes them; otherwis
 **Task: the sub-task itself**
 
 - Open with one sentence naming the task and where it happens; hosts often show only the opening lines.
-- Role: leaf or bounded sub-root. A sub-root's brief names `$multitask-coordinator`, which is what lets that session coordinate, and lists the decision domains it owns; the boundaries below then bind every agent it runs. A leaf's brief leaves the skill out.
+- Role: leaf or bounded sub-root. A sub-root's brief names `$multitask-coordinator`, which is what lets that session coordinate, carries any explicit user authorization for a host-native multi-agent mode it should use, and lists the decision domains it owns; the boundaries below then bind every agent it runs. A leaf's brief leaves the skill out.
 - Starting points: concrete paths, identifiers, commands, and documents.
 - Done means: the deliverable and how far to take it (working-tree changes, commits on its own branch, a pushed branch, or a pull request), matching what the user asked. When the user did not say, stop before committing. Name the checks to run before calling it complete, with exact commands when known.
 - Boundaries: areas it must not touch, meaning anything the root, a worker, or another session owns, and what is out of scope.
@@ -74,7 +74,7 @@ Check the current branch and dirty state before choosing; the right setup depend
 
 ## Start It
 
-When the host provides a session-start capability, such as the Claude desktop app's `mcp__ccd_session__start_session`, load it if it is deferred and treat its schema as the source of truth for parameters; this reference covers how to fill them. When the user asked for the hand-off, start it directly instead of asking again, and tell the user in one line what the session will do.
+When the host provides a sanctioned session-start capability—whether as a tool (loaded first if deferred), a host skill, or a host CLI, or as bound by environment instructions—treat its documented interface as the source of truth for parameters; this reference covers how to fill them. If that primitive binds the new session to the main checkout instead of isolating a workspace of its own, create the isolated worktree and branch first and pass that worktree path and a ban on modifying the main checkout in the brief. When the host supports cross-session messaging back to the caller, include the coordinator's session identifier so the sub-task can report completion or a blocker directly. When the user asked for the hand-off, start it directly instead of asking again, and tell the user in one line what the session will do.
 
 For several durable sub-tasks at once, start one session per sub-task and give each brief the others' areas as off-limits, so no two sessions write the same files.
 
@@ -85,7 +85,7 @@ Without a session-start capability, write the same brief as one message the user
 - The sub-task owns its write boundary while it runs. The root and other workers leave its files alone and do not redo its work.
 - The user may steer the session directly. Treat that as a superseding user instruction for this node: its output becomes a proposal against the frozen brief, and deviations are reconciled through their decision owner at integration rather than assumed or rejected.
 - Send follow-ups to the session that holds the context instead of starting a new one. Answer a session that reports a blocker, or ask the user when the decision is theirs.
-- Do not poll. Wait for the host's completion event. When the host gives none, as with a cloud session that cannot report back, observe the node only through its branch, pull request, or the user, and do not claim completion without that evidence.
+- Do not poll. Wait for the host's completion event or return message. When the host gives neither, as with a remote session that cannot report back, observe the node only through its branch, pull request, or the user, and do not claim completion without that evidence.
 - A node that depends on a durable sub-task becomes ready only after that result is integrated, or reachable from the base the dependent will use.
 
 ## Integrate And Close
@@ -105,4 +105,4 @@ Follow this section when the current session was started from a brief that appoi
 - **Writes:** The brief's write boundary, normally its own branch and worktree minus the listed off-limits areas, bounds this session and every agent it dispatches. Pass those limits into each worker contract. Integrate worker output onto this session's branch only; merging into the coordinator's checkout stays with the coordinator and the user.
 - **Shared memory:** Create a separate owned run root when needed, never reuse a path from the coordinator's run, and clean it up or report its retention before the final report.
 - **Sessions:** Start no durable sub-task of its own unless the user asks for one in this session; propose it instead, as the root would.
-- **Close:** Finish against the brief's done criteria with integrated verification, then lead the final report with the fields the brief asks for, including what was delegated and how the integrated result was verified.
+- **Close:** Finish against the brief's done criteria with integrated verification, lead the final report with the fields the brief asks for—including what was delegated and how the integrated result was verified—and send that report to the coordinator's session identifier when the brief supplies one and the host supports cross-session messaging.

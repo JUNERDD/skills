@@ -2,11 +2,20 @@
 
 A Bugbot report is a directory, so a large review stays navigable and the fix phase can open only the files it needs. Keep the fixed headings, bullet keys, finding-file H1 format (`# B<n> <severity> - <Title>`), and status tokens verbatim in English so every report reads the same way; prose may follow the user's language.
 
+## Contents
+
+- Layout
+- README.md: contract, scope, snapshot, findings index, ledger links
+- findings/B<n>.md: one file per finding
+- coverage.md: detection coverage ledger
+- evidence.md: graph deltas, diff inventory, commands, dismissals, blind spots
+- Consistency Check: what to compare before handoff
+
 ## Layout
 
 ```text
 <report-dir>/
-├── README.md     entry point: contract, scope, snapshot, findings index, ledger links, self-check
+├── README.md     entry point: contract, scope, snapshot, findings index, ledger links
 ├── findings/
 │   └── B<n>.md   one file per finding; omit the folder when there are no findings
 ├── coverage.md   detection coverage ledger
@@ -60,31 +69,12 @@ Replace every placeholder before handoff. Place `Complete` or `Incomplete` at th
 
 | ID | Severity | Category | Location | Title |
 | --- | --- | --- | --- | --- |
-| [`B1`](findings/B1.md) | `[high / medium / low]` | `[category]` | `[path:start-end](/absolute/path#Lstart)` | `[title]` |
+| [`B1`](findings/B1.md) | `[high / medium / low]` | `[category]` | [path:start-end](/absolute/path#Lstart) | `[title]` |
 
 ## Ledgers
 
 - [Detection coverage ledger](coverage.md): `[row count by status]`
 - [Evidence appendix](evidence.md): `[graphs built, dismissed candidates, blind spots]`
-
-## Report Self-Check
-
-- `[yes | no]` Every indexed finding has exactly one file under `findings/`, and every finding file is indexed.
-- `[yes | no]` The reviewed input snapshot is identified and consistent with the evidence.
-- `[yes | no]` Every changed area, affected behavior, touched user-visible surface, and meaningful recursive candidate appears in the coverage ledger.
-- `[yes | no]` Every touched user-visible or unknown-impact surface has graph or direct path evidence, or is `Not covered`.
-- `[yes | no]` Every `Intentional change` row names a product decision from a source outside the reviewed diff, and every `Behavior Graph Deltas` row links to a ledger row or finding.
-- `[yes | no]` Relevant entry, exit, replacement, intermediate, and terminal behavior is accounted for; inapplicable transitions are not required.
-- `[yes | no]` Substantive no-bug conclusions verify the exact branch's preconditions and visible state with concrete exclusion evidence (no superficial lifecycle analogies or mode conflation).
-- `[yes | no]` No diff-added or diff-modified comment was used as sole authority to excuse degraded recovery, dropped targets, or broken behavior as intentional.
-- `[yes | no]` Every "pre-existing in baseline" dismissal is backed by verified baseline code showing the diff neither added a writer or trigger nor widened exposure.
-- `[yes | no]` Any dismissal of a shared or unkeyed mutable-state leak accounts for non-normal exit paths (abort, error, empty payload) and all codebase writers outside the cited clearing path.
-- `[yes | no]` Any modified shared lock/focus/ownership controller, delegate/callback wrapper, cancellation/rollback path, event handler, tightened multi-phase gate, or shared mutable state triggered a repository-wide sweep with grep-hit exhaustion (or listed uninspected caller/observer/writer clusters in `Not covered` and `Blind Spots`).
-- `[yes | no]` Added or modified tests cited during review were checked for synthetic sequence divergence (omitted upstream phases traced statically in production) and vacuous assertions, and any material test-mirage or helper-reported protocol-divergence warnings were traced or recorded in `Blind Spots`.
-- `[yes | no]` Every `Finding B#` ledger row maps to a finding file, and every split ledger part is linked above.
-- `[yes | no]` Every `Not covered` row names a blocker and next step, and completion is `Incomplete`.
-- `[yes | no]` Severity counts match the finding files.
-- `[yes | no]` Recommendation follows the skill's mechanical mapping.
 ```
 
 ## findings/B<n>.md
@@ -95,7 +85,8 @@ Write one file per finding, named by its ID, with the severity in plain lowercas
 # B1 high - [Title of 8 words or fewer]
 
 - Category: `[category]`
-- Location: `[repository-relative path:start-end](/absolute/path#Lstart)`
+- Severity basis: `[the effect, who reaches it and how readily, and whether it recovers or can be undone]`
+- Location: [repository-relative path:start-end](/absolute/path#Lstart)
 - Confirmation selector: `B1`
 
 Description: `[concise root cause and production impact]`
@@ -112,7 +103,13 @@ Evidence:
 
 Account for every changed area, its affected behaviors, every touched user-visible surface, and every meaningful candidate added by the recursive sweep. Use event sequences for stateful behavior and input/output cases for stateless behavior; include relevant intermediate outcomes. Expected behavior needs a source, not just an assertion that the implementation is intended.
 
-`Reviewed - no bug found` describes the examined case and its exclusion evidence, not exhaustive safety; verify the exact branch's preconditions and visible state rather than dismissing by analogy to another lifecycle transition or operational mode. Never use a diff-added or diff-modified comment as sole authority that degraded recovery, dropped targets, or broken state is intentional, and never dismiss a candidate as pre-existing without verifying baseline equivalence (confirming the diff neither added a writer or trigger nor widened exposure). For shared or unkeyed mutable state, a `Reviewed - no bug found` dismissal must name both the checked non-normal exit paths (abort, error, empty payload) and the codebase writers checked outside the cited clearing path. Do not rely on added or modified tests as exclusion evidence without checking for synthetic event/wire sequences that omit a real upstream phase (trace the omitted phase statically in production) or vacuous assertions (such as pre-action state already satisfying post-action checks or omitted call-count assertions after resetting mocks or spies); record material test-mirage gaps in `Blind Spots` when production behavior is statically resolved, and record unresolved protocol-divergence gaps, uninspected caller/observer/writer clusters from a shared-invariant sweep, and unresolved dependency/platform assumptions in both `Not covered` and `Blind Spots`. Runtime absence alone is not a blocker when static evidence resolves the behavior.
+`Ledger Statuses` in [../SKILL.md](../SKILL.md) defines each status, and `Excluding A Candidate` defines the evidence a dismissal needs. In the row itself:
+
+- `Reviewed - no bug found` names the examined case and what excludes an introduced bug: the invariant that prevents it, the baseline code that already had it, or the missing trigger. It does not claim exhaustive safety. For shared or unkeyed mutable state, name both the non-normal exit paths and the codebase writers you checked.
+- `Intentional change` names the product decision and its source outside the diff.
+- `Not covered` names the blocker and the concrete next step. Repeat it under `Blind Spots` in `evidence.md` when it is an unresolved protocol divergence, an uninspected caller, observer, or writer cluster, or an unverified dependency or platform assumption.
+
+A test gap that does not change the conclusion, because production behavior is settled statically, goes under `Blind Spots` only.
 
 ```markdown
 # Detection Coverage Ledger
@@ -161,3 +158,17 @@ Account for every changed area, its affected behaviors, every touched user-visib
 | --- | --- | --- |
 | `[candidate or surface]` | `[missing context, unavailable tool, credentials, runtime, or other blocker]` | `[specific next step]` |
 ```
+
+## Consistency Check
+
+Before handoff, compare the files with each other and correct any mismatch. These are facts about the written report, so nothing about the check goes into it:
+
+- Every indexed finding has exactly one file under `findings/`, and every finding file is indexed.
+- Severity counts match the finding files, and the recommendation follows the mapping in `SKILL.md`.
+- Every changed area, affected behavior, touched user-visible surface, and recorded candidate has a ledger row.
+- Every `Finding B#` row resolves to a finding file, and every `Behavior Graph Deltas` row links to a ledger row or finding.
+- Every touched user-visible or unknown-impact surface has graph or direct path evidence, or is `Not covered`.
+- Every `Intentional change` row names its source, and every `Not covered` row names a blocker and next step.
+- `Completion` is `Incomplete` when any `Not covered` row exists.
+- Every split ledger part is linked from `README.md`, and no template placeholder remains.
+- The recorded snapshot still matches the reviewed inputs.

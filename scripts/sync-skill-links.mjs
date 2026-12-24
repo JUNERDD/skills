@@ -48,7 +48,7 @@ const hooksNodeConfig = 'junerdd.skillLinksNode'
 const installationStateConfig = 'junerdd.skillLinksState'
 const repositoryIdConfig = 'junerdd.skillLinksRepositoryId'
 const legacyCollectionName = 'junerdd-skill'
-const stateSchemaVersion = 1
+const stateSchemaVersion = 2
 const skillNamePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const hookNames = ['post-checkout', 'post-commit', 'post-merge', 'post-rewrite']
 
@@ -67,7 +67,9 @@ Commands:
 
 Options:
   --source <path>  Skill source directory (default: <repo>/skills).
-  --target <path>  Harness discovery directory (default: ~/.agents/skills).
+  --target <path>  Harness discovery directory. Repeat it to serve several. The
+                   given set replaces the installed one; when omitted, install
+                   keeps the installed set (first install: ~/.agents/skills).
   --state <path>   Installation state file (must be outside managed trees).
   --no-hooks       Install links without changing core.hooksPath.
   --if-installed   Exit successfully when no matching installation exists.
@@ -80,7 +82,7 @@ function parseArguments(argv) {
   const options = {
     command: null,
     source: null,
-    target: null,
+    targets: [],
     state: defaultStateFile,
     noHooks: false,
     ifInstalled: false,
@@ -118,7 +120,11 @@ function parseArguments(argv) {
       if (!value || value.startsWith('-')) {
         throw new Error(`${argument} requires a path`)
       }
-      options[argument.slice(2)] = resolve(value)
+      if (argument === '--target') {
+        options.targets.push(resolve(value))
+      } else {
+        options[argument.slice(2)] = resolve(value)
+      }
       index += 1
       continue
     }
@@ -208,18 +214,18 @@ function isWithinPath(root, candidate) {
   return child === '' || (!child.startsWith('..') && !isAbsolute(child))
 }
 
-function statePathOverlap(stateFile, sourceRoot, targetRoot) {
+function statePathOverlap(stateFile, sourceRoot, targetRoots) {
   const candidate = canonicalPotentialPath(stateFile)
   return (
     isWithinPath(realpathSync(repoRoot), candidate) ||
     isWithinPath(sourceRoot, candidate) ||
-    isWithinPath(targetRoot, candidate)
+    targetRoots.some((targetRoot) => isWithinPath(targetRoot, candidate))
   )
 }
 
-function assertSeparateStatePath(stateFile, sourceRoot, targetRoot) {
+function assertSeparateStatePath(stateFile, sourceRoot, targetRoots) {
   assertSafeRoot(stateFile, 'Installation state')
-  if (statePathOverlap(stateFile, sourceRoot, targetRoot)) {
+  if (statePathOverlap(stateFile, sourceRoot, targetRoots)) {
     throw new Error(
       `Installation state must be outside the repository, source, and target trees: ${stateFile}`,
     )
@@ -283,7 +289,21 @@ function discoverSkills(sourceRoot) {
   return skills
 }
 
-function validateState(state, stateFile) {
+// Schema 1 recorded a single target as top-level `targetRoot` and `links`.
+function upgradeState(state) {
+  if (state?.schemaVersion !== 1) {
+    return state
+  }
+  const { targetRoot, links, ...rest } = state
+  return {
+    ...rest,
+    schemaVersion: stateSchemaVersion,
+    targets: [{ root: targetRoot, links }],
+  }
+}
+
+function validateState(recorded, stateFile) {
+  const state = upgradeState(recorded)
   if (!state || typeof state !== 'object' || Array.isArray(state)) {
     throw new Error(`Invalid installation state: ${stateFile}`)
   }
@@ -292,18 +312,33 @@ function validateState(state, stateFile) {
       `Unsupported installation state schema in ${stateFile}: ${state.schemaVersion}`,
     )
   }
+  if (
+    !Array.isArray(state.targets) ||
+    state.targets.length === 0 ||
+    state.targets.some((target) => !target || typeof target.root !== 'string')
+  ) {
+    throw new Error(`Invalid managed targets in installation state: ${stateFile}`)
+  }
   if (state.collection !== 'JUNERDD/skills') {
     throw new Error(`Unexpected collection in installation state: ${stateFile}`)
   }
   if (
     !isAbsolute(state.sourceRoot) ||
-    !isAbsolute(state.targetRoot) ||
+    state.targets.some((target) => !isAbsolute(target.root)) ||
     (state.repoRoot && !isAbsolute(state.repoRoot))
   ) {
     throw new Error(`Installation state paths must be absolute: ${stateFile}`)
   }
   assertSafeRoot(state.sourceRoot, 'State source root')
-  assertSafeRoot(state.targetRoot, 'State target root')
+  for (const target of state.targets) {
+    assertSafeRoot(target.root, 'State target root')
+  }
+  if (
+    new Set(state.targets.map((target) => resolve(target.root))).size !==
+    state.targets.length
+  ) {
+    throw new Error(`Duplicate managed targets in installation state: ${stateFile}`)
+  }
   if (
     state.sourceRelative !== undefined &&
     state.sourceRelative !== null &&
@@ -311,11 +346,13 @@ function validateState(state, stateFile) {
   ) {
     throw new Error(`Invalid relative source in installation state: ${stateFile}`)
   }
-  if (!Array.isArray(state.links) || state.links.some((name) => !skillNamePattern.test(name))) {
-    throw new Error(`Invalid managed link names in installation state: ${stateFile}`)
-  }
-  if (new Set(state.links).size !== state.links.length) {
-    throw new Error(`Duplicate managed link names in installation state: ${stateFile}`)
+  for (const { links } of state.targets) {
+    if (!Array.isArray(links) || links.some((name) => !skillNamePattern.test(name))) {
+      throw new Error(`Invalid managed link names in installation state: ${stateFile}`)
+    }
+    if (new Set(links).size !== links.length) {
+      throw new Error(`Duplicate managed link names in installation state: ${stateFile}`)
+    }
   }
   if (state.installation) {
     if (
@@ -420,8 +457,11 @@ function createAtomicDirectoryLink(source, target) {
   }
 }
 
-function preflightDesiredLinks(skills, targetRoot, previousState) {
-  const previousNames = new Set(previousState?.links ?? [])
+function desiredLinkCollisions(skills, targetRoot, previousState) {
+  const previousTarget = previousState?.targets.find(
+    (target) => target.root === targetRoot,
+  )
+  const previousNames = new Set(previousTarget?.links ?? [])
   const collisions = []
 
   for (const skill of skills) {
@@ -431,12 +471,9 @@ function preflightDesiredLinks(skills, targetRoot, previousState) {
       continue
     }
 
-    const wasManagedAtSameTarget = Boolean(
-      previousState &&
-        previousState.targetRoot === targetRoot &&
-        previousNames.has(skill.name) &&
-        isExpectedLink(target, join(previousState.sourceRoot, skill.name)),
-    )
+    const wasManagedAtSameTarget =
+      previousNames.has(skill.name) &&
+      isExpectedLink(target, join(previousState.sourceRoot, skill.name))
     if (!wasManagedAtSameTarget) {
       const kind = stat.isSymbolicLink()
         ? `symlink to ${resolvedLinkTarget(target)}`
@@ -446,52 +483,39 @@ function preflightDesiredLinks(skills, targetRoot, previousState) {
       collisions.push(`${target} (${kind})`)
     }
   }
-
-  if (collisions.length > 0) {
-    throw new Error(
-      `Refusing to replace unmanaged skill entries:\n${collisions
-        .map((collision) => `  - ${collision}`)
-        .join('\n')}`,
-    )
-  }
+  return collisions
 }
 
-function staleLinks(previousState, skills, targetRoot) {
-  if (!previousState) {
-    return { removable: [], preserved: [] }
-  }
-
+function staleLinks(previousState, skills, targetRoots) {
   const desiredNames = new Set(skills.map((skill) => skill.name))
+  const desiredRoots = new Set(targetRoots)
   const removable = []
   const preserved = []
-  const oldTargetStat = lstatOptional(previousState.targetRoot)
 
-  if (
-    oldTargetStat &&
-    (oldTargetStat.isSymbolicLink() || !oldTargetStat.isDirectory())
-  ) {
-    throw new Error(
-      `Previous target root is no longer a real directory: ${previousState.targetRoot}`,
-    )
-  }
-
-  for (const name of previousState.links) {
-    const oldTarget = join(previousState.targetRoot, name)
-    const retainedAtSamePath =
-      previousState.targetRoot === targetRoot && desiredNames.has(name)
-    if (retainedAtSamePath) {
-      continue
+  for (const previousTarget of previousState?.targets ?? []) {
+    const oldTargetStat = lstatOptional(previousTarget.root)
+    if (
+      oldTargetStat &&
+      (oldTargetStat.isSymbolicLink() || !oldTargetStat.isDirectory())
+    ) {
+      throw new Error(
+        `Previous target root is no longer a real directory: ${previousTarget.root}`,
+      )
     }
 
-    const stat = lstatOptional(oldTarget)
-    if (!stat) {
-      continue
-    }
-    const expectedSource = join(previousState.sourceRoot, name)
-    if (isExpectedLink(oldTarget, expectedSource)) {
-      removable.push(oldTarget)
-    } else {
-      preserved.push(oldTarget)
+    for (const name of previousTarget.links) {
+      if (desiredRoots.has(previousTarget.root) && desiredNames.has(name)) {
+        continue
+      }
+      const oldTarget = join(previousTarget.root, name)
+      if (!lstatOptional(oldTarget)) {
+        continue
+      }
+      if (isExpectedLink(oldTarget, join(previousState.sourceRoot, name))) {
+        removable.push(oldTarget)
+      } else {
+        preserved.push(oldTarget)
+      }
     }
   }
 
@@ -505,14 +529,23 @@ function rollbackError(error, rollbackFailure) {
   return new Error(`${error.message}; rollback failed: ${rollbackFailure.message}`)
 }
 
-function reconcile({ sourceRoot, targetRoot, previousState }) {
+// Every target is checked before any link changes, and one undo log covers them
+// all, so a failure in one target never leaves the others half-updated.
+function reconcile({ sourceRoot, targetRoots, previousState }) {
   const skills = discoverSkills(sourceRoot)
-  assertRealDirectory(targetRoot, 'Skill discovery root')
-  preflightDesiredLinks(skills, targetRoot, previousState)
-  const stale = staleLinks(previousState, skills, targetRoot)
-  const created = []
-  const refreshed = []
-  const unchanged = []
+  const collisions = []
+  for (const targetRoot of targetRoots) {
+    assertRealDirectory(targetRoot, 'Skill discovery root')
+    collisions.push(...desiredLinkCollisions(skills, targetRoot, previousState))
+  }
+  if (collisions.length > 0) {
+    throw new Error(
+      `Refusing to replace unmanaged skill entries:\n${collisions
+        .map((collision) => `  - ${collision}`)
+        .join('\n')}`,
+    )
+  }
+  const stale = staleLinks(previousState, skills, targetRoots)
   const undo = []
   let finished = false
 
@@ -539,11 +572,12 @@ function reconcile({ sourceRoot, targetRoot, previousState }) {
     undo.length = 0
   }
 
-  try {
+  function linkTarget(targetRoot) {
+    const created = []
+    const refreshed = []
     for (const skill of skills) {
       const target = join(targetRoot, skill.name)
       if (isExpectedLink(target, skill.source)) {
-        unchanged.push(skill.name)
         continue
       }
 
@@ -569,40 +603,36 @@ function reconcile({ sourceRoot, targetRoot, previousState }) {
         created.push(skill.name)
       }
     }
+    return { root: targetRoot, created, refreshed, legacyRemoved: false }
+  }
 
-    for (const link of stale.removable) {
-      const formerLink = readlinkSync(link)
-      unlinkSync(link)
-      undo.push(() => {
-        if (lstatOptional(link)) {
-          throw new Error(`Refusing to restore occupied skill entry: ${link}`)
-        }
-        symlinkSync(formerLink, link, 'dir')
-      })
-    }
+  function removeLink(link) {
+    const formerLink = readlinkSync(link)
+    unlinkSync(link)
+    undo.push(() => {
+      if (lstatOptional(link)) {
+        throw new Error(`Refusing to restore occupied skill entry: ${link}`)
+      }
+      symlinkSync(formerLink, link, 'dir')
+    })
+  }
 
-    const legacyLink = join(targetRoot, legacyCollectionName)
-    let legacyRemoved = false
-    if (isExpectedLink(legacyLink, sourceRoot)) {
-      const formerLink = readlinkSync(legacyLink)
-      unlinkSync(legacyLink)
-      undo.push(() => {
-        if (lstatOptional(legacyLink)) {
-          throw new Error(`Refusing to restore occupied legacy link: ${legacyLink}`)
-        }
-        symlinkSync(formerLink, legacyLink, 'dir')
-      })
-      legacyRemoved = true
+  try {
+    const targets = targetRoots.map(linkTarget)
+    stale.removable.forEach(removeLink)
+    for (const target of targets) {
+      const legacyLink = join(target.root, legacyCollectionName)
+      if (isExpectedLink(legacyLink, sourceRoot)) {
+        removeLink(legacyLink)
+        target.legacyRemoved = true
+      }
     }
 
     return {
       skills,
-      created,
-      refreshed,
-      unchanged,
+      targets,
       removed: stale.removable,
       preserved: stale.preserved,
-      legacyRemoved,
       rollback,
       commit,
     }
@@ -927,15 +957,17 @@ function stateBelongsToCurrentRepository(state, stateFile) {
   return sameHooksPath(effectiveHooks, state.hooks.path)
 }
 
-function canonicalizePreviousTarget(state) {
-  if (!state) {
-    return null
+function canonicalizePreviousTargets(state) {
+  return {
+    ...state,
+    targets: state.targets.map((target) => {
+      const stat = lstatOptional(target.root)
+      if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
+        return target
+      }
+      return { ...target, root: realpathSync(target.root) }
+    }),
   }
-  const stat = lstatOptional(state.targetRoot)
-  if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
-    return state
-  }
-  return { ...state, targetRoot: realpathSync(state.targetRoot) }
 }
 
 function resolvePreviousInstallation(options) {
@@ -947,7 +979,7 @@ function resolvePreviousInstallation(options) {
       )
     }
     return {
-      state: canonicalizePreviousTarget(requested),
+      state: canonicalizePreviousTargets(requested),
       stateFile: options.state,
     }
   }
@@ -971,7 +1003,7 @@ function resolvePreviousInstallation(options) {
     throw new Error(`Configured installation state belongs to another checkout: ${configuredState}`)
   }
   return {
-    state: canonicalizePreviousTarget(previous),
+    state: canonicalizePreviousTargets(previous),
     stateFile: resolve(configuredState),
   }
 }
@@ -1164,47 +1196,50 @@ function configureInstallation({ previousState, previousStateFile, options }) {
 function statePayload({
   sourceRoot,
   sourceRelative,
-  targetRoot,
+  targetRoots,
   skills,
   installation,
   hooks,
 }) {
+  const links = skills.map((skill) => skill.name)
   return {
     schemaVersion: stateSchemaVersion,
     collection: 'JUNERDD/skills',
     repoRoot,
     sourceRoot,
     sourceRelative,
-    targetRoot,
-    links: skills.map((skill) => skill.name),
+    targets: targetRoots.map((root) => ({ root, links })),
     installation,
     hooks,
     updatedAt: new Date().toISOString(),
   }
 }
 
-function printReconcileResult(result, targetRoot, quiet) {
+function printReconcileResult(result, quiet) {
   if (quiet) {
     return
   }
-  process.stdout.write(
-    `Synchronized ${result.skills.length} skill links in ${targetRoot}.\n`,
-  )
-  if (result.created.length > 0) {
-    process.stdout.write(`Created: ${result.created.join(', ')}\n`)
-  }
-  if (result.refreshed.length > 0) {
-    process.stdout.write(`Refreshed: ${result.refreshed.join(', ')}\n`)
-  }
-  if (result.removed.length > 0) {
+  for (const target of result.targets) {
     process.stdout.write(
-      `Removed stale links: ${result.removed
-        .map((path) => basename(path))
-        .join(', ')}\n`,
+      `Synchronized ${result.skills.length} skill links in ${target.root}.\n`,
     )
+    if (target.created.length > 0) {
+      process.stdout.write(`Created: ${target.created.join(', ')}\n`)
+    }
+    if (target.refreshed.length > 0) {
+      process.stdout.write(`Refreshed: ${target.refreshed.join(', ')}\n`)
+    }
+    if (target.legacyRemoved) {
+      process.stdout.write(`Removed legacy collection link: ${legacyCollectionName}\n`)
+    }
   }
-  if (result.legacyRemoved) {
-    process.stdout.write(`Removed legacy collection link: ${legacyCollectionName}\n`)
+  const removedByRoot = new Map()
+  for (const path of result.removed) {
+    const root = dirname(path)
+    removedByRoot.set(root, [...(removedByRoot.get(root) ?? []), basename(path)])
+  }
+  for (const [root, names] of removedByRoot) {
+    process.stdout.write(`Removed stale links: ${names.join(', ')} (from ${root})\n`)
   }
   for (const path of result.preserved) {
     process.stderr.write(
@@ -1275,7 +1310,7 @@ function cleanupMigratedInstallation(previousState, previousStateFile, options) 
     statePathOverlap(
       previousStateFile,
       previousState.sourceRoot,
-      previousState.targetRoot,
+      previousState.targets.map((target) => target.root),
     )
   ) {
     warnings.push(`preserved unsafe previous state path: ${previousStateFile}`)
@@ -1305,6 +1340,26 @@ function cleanupMigratedInstallation(previousState, previousStateFile, options) 
   return warnings
 }
 
+// Omitting --target keeps the installed set, so rerunning install to refresh the
+// managed hooks cannot drop a target that was added earlier.
+function requestedTargetRoots(options, previousState) {
+  if (options.targets.length > 0) {
+    return options.targets
+  }
+  return previousState?.targets.map((target) => target.root) ?? [defaultTargetRoot]
+}
+
+function canonicalTargetRoots(paths, label) {
+  for (const path of paths) {
+    if (lstatOptional(path)) {
+      assertRealDirectory(path, label)
+    }
+  }
+  return [
+    ...new Set(paths.map((path) => canonicalDirectory(path, label, { create: true }))),
+  ]
+}
+
 function install(options) {
   assertActiveGitRoot()
   const sourceRoot = canonicalDirectory(
@@ -1312,16 +1367,16 @@ function install(options) {
     'Skill source root',
   )
   const sourceRelative = options.source ? null : 'skills'
-  const targetCandidate = canonicalPotentialPath(options.target ?? defaultTargetRoot)
-  assertSeparateStatePath(options.state, sourceRoot, targetCandidate)
   const previous = resolvePreviousInstallation(options)
-  const targetExisted = Boolean(lstatOptional(options.target ?? defaultTargetRoot))
-  const targetRoot = canonicalDirectory(
-    options.target ?? defaultTargetRoot,
-    'Skill discovery root',
-    { create: true },
+  const requestedTargets = requestedTargetRoots(options, previous.state)
+  assertSeparateStatePath(
+    options.state,
+    sourceRoot,
+    requestedTargets.map(canonicalPotentialPath),
   )
-  assertSeparateStatePath(options.state, sourceRoot, targetRoot)
+  const createdRoots = requestedTargets.filter((path) => !lstatOptional(path))
+  const targetRoots = canonicalTargetRoots(requestedTargets, 'Skill discovery root')
+  assertSeparateStatePath(options.state, sourceRoot, targetRoots)
   const configuration = configureInstallation({
     previousState: previous.state,
     previousStateFile: previous.stateFile,
@@ -1332,7 +1387,7 @@ function install(options) {
   try {
     result = reconcile({
       sourceRoot,
-      targetRoot,
+      targetRoots,
       previousState: previous.state,
     })
     writeState(
@@ -1340,7 +1395,7 @@ function install(options) {
       statePayload({
         sourceRoot,
         sourceRelative,
-        targetRoot,
+        targetRoots,
         skills: result.skills,
         installation: configuration.installation,
         hooks: configuration.hooks,
@@ -1360,9 +1415,9 @@ function install(options) {
     } catch (rollbackFailure) {
       failure ??= rollbackFailure
     }
-    if (!targetExisted) {
+    for (const createdRoot of createdRoots) {
       try {
-        rmdirSync(targetRoot)
+        rmdirSync(createdRoot)
       } catch {
         // Preserve a non-empty or concurrently changed directory.
       }
@@ -1375,7 +1430,7 @@ function install(options) {
     previous.stateFile,
     options,
   )
-  printReconcileResult(result, targetRoot, options.quiet)
+  printReconcileResult(result, options.quiet)
   if (!options.quiet) {
     process.stdout.write(
       configuration.hooks
@@ -1389,6 +1444,34 @@ function install(options) {
   }
 }
 
+function isLinkedWorktree() {
+  const [gitDirectory, commonDirectory] = git([
+    'rev-parse',
+    '--git-dir',
+    '--git-common-dir',
+  ])
+    .split(/\r?\n/)
+    .map((path) => realpathSync(resolve(repoRoot, path)))
+  return gitDirectory !== commonDirectory
+}
+
+// Worktrees share the hooks and Git config of the main checkout, so without this
+// check creating or committing in one would point every link at it, and removing
+// it would break them all. A moved main checkout is not a linked worktree and
+// still remaps. A custom absolute source never depends on the checkout.
+function wouldRemapToLinkedWorktree(state) {
+  return (
+    inferredSourceRelative(state) !== null &&
+    (!state.repoRoot ||
+      comparableDirectory(state.repoRoot) !== comparableDirectory(repoRoot)) &&
+    isLinkedWorktree()
+  )
+}
+
+function targetList(targets) {
+  return targets.map((target) => target.root).join(', ')
+}
+
 function matchingInstalledState(options) {
   const state = readState(options.state, { optional: options.ifInstalled })
   if (!state) {
@@ -1400,6 +1483,16 @@ function matchingInstalledState(options) {
     }
     throw new Error(`Installation state belongs to another checkout: ${options.state}`)
   }
+  if (options.command !== 'uninstall' && wouldRemapToLinkedWorktree(state)) {
+    if (options.ifInstalled) {
+      return null
+    }
+    throw new Error(
+      `Skill links are installed from ${state.repoRoot ?? 'the main checkout'}, ` +
+        `not from this linked worktree: ${repoRoot}. Links were left unchanged; ` +
+        'run the command there, or run install here to move them.',
+    )
+  }
 
   const expectedSource = comparableDirectory(sourceFromState(state))
   if (options.source) {
@@ -1409,28 +1502,35 @@ function matchingInstalledState(options) {
         return null
       }
       throw new Error(
-        `Installation state belongs to ${expectedSource} -> ${state.targetRoot}. ` +
+        `Installation state belongs to ${expectedSource} -> ${targetList(state.targets)}. ` +
           'Run install to migrate it.',
       )
     }
   }
 
-  const storedTarget = comparableDirectory(state.targetRoot)
-  if (options.target) {
-    const invocationTarget = comparableDirectory(options.target)
-    if (invocationTarget !== storedTarget) {
+  const targets = state.targets.map((target) => ({
+    ...target,
+    root: comparableDirectory(target.root),
+  }))
+  if (options.targets.length > 0) {
+    const installed = new Set(targets.map((target) => target.root))
+    const requested = new Set(options.targets.map(comparableDirectory))
+    const sameSet =
+      installed.size === requested.size &&
+      [...requested].every((root) => installed.has(root))
+    if (!sameSet) {
       if (options.ifInstalled) {
         return null
       }
       throw new Error(
-        `Installation state belongs to ${expectedSource} -> ${storedTarget}. ` +
+        `Installation state belongs to ${expectedSource} -> ${targetList(targets)}. ` +
           'Run install to migrate it.',
       )
     }
   }
   return {
     ...state,
-    targetRoot: storedTarget,
+    targets,
     effectiveSourceRoot: expectedSource,
   }
 }
@@ -1444,16 +1544,15 @@ function sync(options) {
     state.effectiveSourceRoot,
     'Installed skill source root',
   )
-  const targetRoot = canonicalDirectory(
-    state.targetRoot,
+  const targetRoots = canonicalTargetRoots(
+    state.targets.map((target) => target.root),
     'Installed skill discovery root',
-    { create: true },
   )
-  assertSeparateStatePath(options.state, sourceRoot, targetRoot)
+  assertSeparateStatePath(options.state, sourceRoot, targetRoots)
   const result = reconcile({
     sourceRoot,
-    targetRoot,
-    previousState: { ...state, targetRoot },
+    targetRoots,
+    previousState: canonicalizePreviousTargets(state),
   })
   try {
     writeState(
@@ -1461,7 +1560,7 @@ function sync(options) {
       statePayload({
         sourceRoot,
         sourceRelative: inferredSourceRelative(state),
-        targetRoot,
+        targetRoots,
         skills: result.skills,
         installation: state.installation ?? null,
         hooks: state.hooks ? { ...state.hooks, repoRoot } : null,
@@ -1477,7 +1576,7 @@ function sync(options) {
     }
     throw rollbackError(error, failure)
   }
-  printReconcileResult(result, targetRoot, options.quiet)
+  printReconcileResult(result, options.quiet)
 }
 
 function managedHookIssues(hooks, stateFile) {
@@ -1546,40 +1645,45 @@ function doctor(options) {
     skills = discoverSkills(realpathSync(state.effectiveSourceRoot))
   }
   const discoveredNames = new Set(skills.map((skill) => skill.name))
-  const managedNames = new Set(state.links)
+  for (const { root, links } of state.targets) {
+    const managedNames = new Set(links)
+    const targetStat = lstatOptional(root)
+    if (
+      !targetStat ||
+      targetStat.isSymbolicLink() ||
+      !targetStat.isDirectory()
+    ) {
+      issues.push(`Skill discovery root is missing or is not a real directory: ${root}`)
+    } else {
+      for (const skill of skills) {
+        const target = join(root, skill.name)
+        if (!isExpectedLink(target, skill.source)) {
+          issues.push(`Missing or incorrect skill link: ${target}`)
+        }
+        if (!managedNames.has(skill.name)) {
+          issues.push(`Source skill is absent from state for ${root}: ${skill.name}`)
+        }
+      }
+    }
 
-  const targetStat = lstatOptional(state.targetRoot)
+    for (const name of managedNames) {
+      if (!discoveredNames.has(name)) {
+        issues.push(`State contains a removed source skill for ${root}: ${name}`)
+      }
+    }
+
+    const legacyLink = join(root, legacyCollectionName)
+    if (isExpectedLink(legacyLink, state.effectiveSourceRoot)) {
+      issues.push(`Legacy collection link would duplicate recursive discovery: ${legacyLink}`)
+    }
+  }
   if (
-    !targetStat ||
-    targetStat.isSymbolicLink() ||
-    !targetStat.isDirectory()
-  ) {
-    issues.push(
-      `Skill discovery root is missing or is not a real directory: ${state.targetRoot}`,
+    statePathOverlap(
+      options.state,
+      state.effectiveSourceRoot,
+      state.targets.map((target) => target.root),
     )
-  } else {
-    for (const skill of skills) {
-      const target = join(state.targetRoot, skill.name)
-      if (!isExpectedLink(target, skill.source)) {
-        issues.push(`Missing or incorrect skill link: ${target}`)
-      }
-      if (!managedNames.has(skill.name)) {
-        issues.push(`Source skill is absent from state: ${skill.name}`)
-      }
-    }
-  }
-
-  for (const name of managedNames) {
-    if (!discoveredNames.has(name)) {
-      issues.push(`State contains a removed source skill: ${name}`)
-    }
-  }
-
-  const legacyLink = join(state.targetRoot, legacyCollectionName)
-  if (isExpectedLink(legacyLink, state.effectiveSourceRoot)) {
-    issues.push(`Legacy collection link would duplicate recursive discovery: ${legacyLink}`)
-  }
-  if (statePathOverlap(options.state, state.effectiveSourceRoot, state.targetRoot)) {
+  ) {
     issues.push(`Installation state overlaps a managed tree: ${options.state}`)
   }
 
@@ -1633,9 +1737,11 @@ function doctor(options) {
     return
   }
 
-  process.stdout.write(
-    `Healthy: ${skills.length} top-level skill links in ${state.targetRoot}.\n`,
-  )
+  for (const target of state.targets) {
+    process.stdout.write(
+      `Healthy: ${skills.length} top-level skill links in ${target.root}.\n`,
+    )
+  }
   process.stdout.write(`Automatic Git sync: ${hooksStatus}.\n`)
   process.stdout.write(`State: ${options.state}\n`)
 }
@@ -1702,19 +1808,23 @@ function uninstall(options) {
   const removed = []
   const preserved = []
 
-  const targetStat = lstatOptional(state.targetRoot)
-  if (
-    targetStat &&
-    (targetStat.isSymbolicLink() || !targetStat.isDirectory())
-  ) {
-    throw new Error(
-      `Skill discovery root is no longer a real directory: ${state.targetRoot}`,
-    )
+  const presentTargets = []
+  for (const target of state.targets) {
+    const targetStat = lstatOptional(target.root)
+    if (!targetStat) {
+      continue
+    }
+    if (targetStat.isSymbolicLink() || !targetStat.isDirectory()) {
+      throw new Error(
+        `Skill discovery root is no longer a real directory: ${target.root}`,
+      )
+    }
+    presentTargets.push(target)
   }
 
-  if (targetStat) {
-    for (const name of state.links) {
-      const target = join(state.targetRoot, name)
+  for (const { root, links } of presentTargets) {
+    for (const name of links) {
+      const target = join(root, name)
       const recordedSource = join(state.sourceRoot, name)
       const effectiveSource = join(state.effectiveSourceRoot, name)
       if (
@@ -1722,7 +1832,7 @@ function uninstall(options) {
         isExpectedLink(target, effectiveSource)
       ) {
         unlinkSync(target)
-        removed.push(name)
+        removed.push(target)
       } else if (lstatOptional(target)) {
         preserved.push(target)
       }

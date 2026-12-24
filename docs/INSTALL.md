@@ -63,24 +63,40 @@ The installer creates that directory when it is missing, leaves unrelated
 entries inside it untouched, and records ownership exactly as it does for the
 default target.
 
-One checkout owns one target. Reinstalling with a different `--target` migrates
-the installation: managed links at the previous target are removed before the
-new ones are created. Do not pass a second `--target` to serve a second runtime.
+### Serving several runtimes
 
-When several runtimes must see the same skills, keep one real directory as the
-hub, install the link farm into that hub once, and give every other runtime a
-single directory symlink to it:
+Repeat `--target` to link the same skills into every directory you need. This
+serves both `~/.agents/skills` and Claude Code from one installation:
+
+```bash
+node scripts/sync-skill-links.mjs install \
+  --target ~/.agents/skills \
+  --target ~/.claude/skills
+```
+
+The managed Git hooks, `sync`, `doctor`, and `uninstall` then cover every
+installed target. A run checks all targets before it changes any link and rolls
+all of them back on failure, so a name collision in one directory stops the
+whole run instead of leaving the directories out of step.
+
+- The targets you pass replace the installed set. To add one, pass the existing
+  targets as well; to drop one, pass only those you want to keep, and its
+  managed links are removed.
+- `install` without `--target` keeps the installed set, so rerunning it to
+  refresh the hooks changes no target.
+- `sync`, `doctor`, and `uninstall` need no `--target`. If you pass any, they
+  must name the full installed set.
+- Links that already point at this checkout are adopted rather than reported as
+  collisions.
+
+Only this repository's skills are linked. To expose everything in
+`~/.agents/skills` to another runtime, including skills from other sources, and
+when that runtime's directory does not exist yet, use one directory symlink
+instead of a second target:
 
 ```bash
 ln -s ~/.agents/skills ~/.claude/skills
 ```
-
-Claude Code follows symlinked entries inside a discovery directory, so a
-per-entry mirror also works. It needs continuous maintenance: the managed Git
-hooks reconcile only the installed target, which leaves every added, removed, or
-renamed skill missing from the mirror until someone links it by hand. A single
-root symlink cannot drift. After creating it, restart the runtime once and
-confirm that it lists the skills.
 
 ## Installation
 
@@ -103,7 +119,8 @@ confirm that it lists the skills.
    ```
 
    Add `--target <path>` when the runtime reads a different discovery
-   directory, as described in the discovery directory policy above.
+   directory, or repeat it to serve several, as described in the discovery
+   directory policy above.
 
    The command:
 
@@ -187,6 +204,14 @@ Run the doctor command at any time to detect missing links, ownership drift, a
 reintroduced legacy collection link, disabled hooks, or changed/missing managed
 hook assets.
 
+Linked Git worktrees share the main checkout's hooks but never take over its
+links: creating, checking out, or committing in a worktree leaves them on the
+checkout that was installed, and `sync` or `doctor` run inside one stops with a
+message. Skill changes made in a worktree reach the runtimes once they are merged
+into the installed checkout. To serve a worktree's skills on purpose, run
+`install` inside it; the next sync or managed hook in the main checkout moves the
+links back.
+
 After the checkout directory is moved, the next sync, install, or managed Git
 hook remaps the default repository-relative source. A custom `--source` remains
 absolute. Rerunning `install` with a new `--state` path migrates the manifest and
@@ -200,8 +225,8 @@ From the installed checkout, run:
 node scripts/sync-skill-links.mjs uninstall
 ```
 
-The command removes only manifest-owned symlinks that still point to their
-recorded source directories. Changed paths and unrelated skills are preserved.
+The command removes only manifest-owned symlinks, in every installed target,
+that still point to their recorded source directories. Changed paths and unrelated skills are preserved.
 It also restores the previous local Git hooks configuration when the installer
 enabled it, removes its local ownership metadata, and deletes unchanged managed
 hook assets before removing the installation state file.

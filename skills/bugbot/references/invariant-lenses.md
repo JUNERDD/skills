@@ -1,6 +1,6 @@
 # Invariant Candidate Lenses
 
-Use these lenses as **candidate generators** during `Map Affected Behavior` and `Recursive Defect Sweep` in [../SKILL.md](../SKILL.md). Apply only the lenses that match constructs touched by the reviewed change set. Never promote a lens hit directly to a finding; every candidate must still satisfy causal proof and the `Finding Bar`.
+Use these lenses as **candidate generators** during `Map Affected Behavior` and `Recursive Defect Sweep` in [../SKILL.md](../SKILL.md). Apply only the lenses that match constructs touched by the reviewed change set. A lens hit is a lead, not a finding: record it in the sweep, then hold it to causal proof and the `Finding Bar` like any other candidate.
 
 ## Candidate Lenses
 
@@ -66,14 +66,9 @@ Use these lenses as **candidate generators** during `Map Affected Behavior` and 
   - **symmetric cache invalidation with revision fencing:** verify rollback invalidates every memory and async or persistent cache written by earlier phases—including unchanged cache classes—using monotonic revision or state guards so in-flight async writes, error-path fallbacks, secondary caches, or concurrent reads cannot resurrect invalidated data;
   - **async delete failure vs. bulk-teardown key retention:** verify in-memory tracking keys required by bulk teardown (such as `clearAll`-style cleanup) are not discarded before async persistent deletion succeeds, and clear pending-delete tracking only after a subsequent overwrite write succeeds rather than before it settles so a failed write falling back to memory cannot lose cleanup tracking for the stale persistent record.
 
-## Precision Guardrails
+## Before Reporting Or Dismissing A Lens Hit
 
-Apply these checks during candidate discovery and before reporting or dismissing any lens-generated candidate:
+`Finding Bar` in [../SKILL.md](../SKILL.md) says what to confirm before reporting a candidate, and `Excluding A Candidate` says what evidence a dismissal needs. Two of those checks decide most lens hits:
 
-- **Verify concrete wiring, not names:** inspect actual call sites, bindings, and data flow rather than inferring behavior from parameter, prop, or callback names.
-- **Inspect cross-boundary contracts for both discovery and verification:** when status codes, event phases, payload optionality, concurrency models, or timing and wire protocols cross service, runtime, or sibling-repository boundaries, actively inspect the upstream or peer contract whenever it governs the diff's assumptions—both to discover violated assumptions (such as concurrent emissions or optional fields) and to suppress false positives before reporting.
-- **Verify frequency and bounds for performance claims:** trace upstream throttling, debouncing, batching, and realistic input sizes before reporting asymptotic complexity or overhead.
-- **Verify the exact branch before dismissing:** never dismiss a candidate by superficial analogy to a different lifecycle transition (such as user-initiated teardown vs a failed operation leaving state active) or by conflating distinct operational modes (such as in-progress streaming vs completed fallback); verify the branch's exact preconditions, guard predicates, and resulting visible state.
-- **Reject diff-comment excuses and speculative baseline dismissals:** never cite a diff-added or diff-modified comment as sole authority for intentional UX degradation, and inspect actual baseline code before dismissing an exposed or widened defect as pre-existing.
-- **Audit test mirages before citing passing tests:** check added or modified tests for synthetic sequences omitting real upstream phases (trace the omitted phase statically in production) and pre-action state or omitted call-count assertions after resetting mocks or spies that make checks vacuous.
-- **Apply universal exclusion to shared mutable state:** never dismiss a leak on shared or unkeyed mutable state from a single normal-path clearing call; verify both non-normal exit paths (abort, error, empty payload) and all codebase writers that bypass the cited clearing path.
+- **Upstream and peer contracts work in both directions.** When status codes, event phases, payload optionality, concurrency models, or timing and wire protocols cross a service, runtime, or sibling-repository boundary, read the contract that governs the diff's assumptions. It can expose a violated assumption, such as concurrent emissions or an optional field, as well as rule out a false positive.
+- **Shared mutable state needs universal exclusion.** A single normal-path clearing call does not settle a leak; check the non-normal exits and every writer that bypasses the clearing path.

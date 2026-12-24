@@ -4,6 +4,18 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.28] - 2026-12-22
+
+### Changed
+
+- Add the codex-astra-delegation skill for orchestrating Codex CLI subtasks from Antigravity, with full and fast lanes, concurrency limits, live monitoring, and independent review.
+- bugbot records every plausible candidate before a separate finding bar decides what to report, rates findings high, medium, or low by the harm shipping them would do, and states the basis for each rating.
+- thermobot flags feature-specific logic leaking into shared code, searches for existing implementations before extracting helpers, and applies one consistent set of severity and dismissal rules.
+- bugbot and thermobot repairs stop layering patches on a mechanism that keeps regressing, and carry every selected finding to a stated outcome.
+- multitask-coordinator durable sub-tasks follow the documented session interface of any host and report back to the coordinator when the host supports it.
+- The skill link installer serves several runtimes from one checkout with repeated --target options, keeps the installed targets on reinstall, and no longer lets linked Git worktrees take over the links.
+- Sync README, install guide, and English/Chinese website catalog copy.
+
 ## [0.2.27] - 2026-12-16
 
 ### Changed

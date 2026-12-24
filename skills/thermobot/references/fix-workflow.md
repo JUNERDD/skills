@@ -2,6 +2,16 @@
 
 Use this workflow only for the fix phase selected by `SKILL.md`. Treat each finding as a claim to verify against current ownership, cohesion, dependencies, and behavior, not as an instruction to apply.
 
+## Contents
+
+- Validate Confirmation: source report, selection, checkout drift
+- Reverify Each Finding: dispositions, pushback, severity bar, coverage gaps
+- Repair: snapshot, order, incumbent and layer checks, threshold findings
+- Behavior Parity: surfaces to confirm and the evidence that settles them
+- Verify: checks, test coverage, delta re-scan recommendation
+- New Findings
+- Output
+
 ## Validate Confirmation
 
 Before editing:
@@ -14,7 +24,7 @@ Before editing:
 2. Confirm repair intent and the selection with the routing rules in `SKILL.md`. Severity alone never defines a subset, and the user never has to repeat details already present.
 3. Reconcile checkout drift. Authorization holds for a finding whose failure mode still exists within the original scope; map checkout-drift `already-fixed` and `unmappable` findings into `Stale` (recording the concrete reason in `Structural evidence`), and report anything that needs a broader review instead of absorbing it.
 
-Authorization covers only the selected findings. The source report is fixed input; never rewrite it or add files to it to record progress.
+Authorization covers only the selected findings. The source report is fixed input: leave its files as they are and record progress in the disposition ledger instead.
 
 ## Reverify Each Finding
 
@@ -28,16 +38,29 @@ Build a disposition ledger before editing, one row per selected finding, and kee
 - `Carried forward`: valid but outside the approved scope or waiting on a user decision; name the scope, owner, and trigger.
 - `Not selected`: outside the user's selection; listed without reverification so the source stays fully accounted for, and it still counts toward the gate.
 
-For a shortcut finding (fallback, guard, workaround, special case, bypass, or competing abstraction), verify the current owner of the invariant first and follow [Resolving Shortcut Findings](shortcut-lenses.md#resolving-shortcut-findings): fix the owner before removing what absorbs its failure, and leave a bounded intentional exception alone.
+For a shortcut finding (fallback, guard, workaround, special case, bypass, shared-layer pollution, or competing abstraction), verify the current owner of the invariant or boundary first and follow [Resolving Shortcut Findings](shortcut-lenses.md#resolving-shortcut-findings): fix the owner before removing what absorbs its failure, keep shared layers free of feature-specific code, and leave a bounded intentional exception alone.
 
-Push back with evidence (code path, line count, owner, behavior trace, command output, test, or doc) when the report's scope, baseline, or line counts no longer match the checkout; the report silently widened beyond the requested scope; a source that `check_report.py` cannot validate, such as a legacy report or normalized feedback, has an index, cards, and ledgers that disagree or present incomplete coverage as resolved (a current report that fails the checker follows step 1 of `Validate Confirmation` instead); the flagged file is generated, vendored, fixture-like, or an intentional external format; the supposedly duplicated or misplaced logic is the canonical owner or owns a materially different boundary; the alleged impossible-state fallback guards a real external, legacy, or compatibility boundary; the shortcut is a bounded intentional exception whose scope, owner, and exit trigger are corroborated; or the suggested path broadens behavior, crosses an unapproved package or layer boundary, weakens a contract, or only relocates or compresses code. When pushing back, state what the report got right, what no longer applies, and what verification would settle any remaining disagreement. Current code and tests are behavioral evidence, not product authority; typecheck, lint, or unrelated green tests never disprove a claim; and a comment added or modified inside the reviewed diff is never sole authority for a `Disproved` or `Waived` pushback without corroboration from baseline code, external or repository contracts, unchanged callers, or external requirements and design docs.
+Push back with evidence (code path, line count, owner, behavior trace, command output, test, or doc) when the claim or the source does not hold:
+
+- the report's scope, baseline, or line counts no longer match the checkout, or the report silently widened beyond the requested scope;
+- a source that `check_report.py` cannot validate, such as a legacy report or normalized feedback, has an index, cards, and ledgers that disagree or present incomplete coverage as resolved (a current report that fails the checker follows step 1 of `Validate Confirmation` instead);
+- the flagged file is generated, vendored, fixture-like, or an intentional external format;
+- the supposedly duplicated or misplaced logic is the canonical owner, an explicit declarative composition root, or owns a materially different boundary;
+- the alleged impossible-state fallback guards a real external, legacy, or compatibility boundary;
+- the shortcut is a bounded intentional exception whose scope, owner, and exit trigger are corroborated.
+
+Push back on the remedy alone when the failure is real but the suggested `Simpler path` broadens behavior, crosses an unapproved package or layer boundary, weakens a contract, pollutes a shared layer with feature-specific code, extracts a helper that reinvents an incumbent, or only relocates or compresses code. Resolve the finding another way: adopt or adapt the incumbent, route through the owning feature, or use a feature-agnostic contract. Carry it forward when that would cross an unapproved boundary.
+
+State what the report got right, what no longer applies, and what verification would settle any remaining disagreement. Current code and tests are behavioral evidence, not product authority, and typecheck, lint, or unrelated green tests never disprove a claim. A `Disproved` or `Waived` disposition meets the same evidence bar as `Dismissing A Candidate` in [../SKILL.md](../SKILL.md), so a comment added or modified by the reviewed diff needs corroboration.
 
 Severity sets the bar for each row:
 
-- `Blocker`: ends `Fixed`, `Disproved` with stronger evidence than the report's, `Narrowed` below blocker, `Waived` with explicit evidence-backed justification, `Stale` when checkout drift already resolved or removed it, or `Carried forward` when resolving the failure requires crossing an unapproved package or layer boundary, editing an external canonical owner outside approved scope, or waiting on a user decision. Never substitute a wrong-layer local workaround.
-- `Major`: ends `Fixed`, `Narrowed`, `Disproved`, `Waived`, `Stale`, or `Carried forward` when resolution requires an unapproved package or layer boundary crossing, an out-of-scope canonical owner edit, or a user decision; promote it if verification exposes serious ongoing delivery risk. Never substitute a wrong-layer local workaround.
+- `Blocker`: ends `Fixed`, `Disproved` with stronger evidence than the report's, `Narrowed` below blocker, `Waived` with explicit evidence-backed justification, `Stale` when checkout drift already resolved or removed it, or `Carried forward` when resolving the failure requires crossing an unapproved package or layer boundary, editing an external canonical owner outside approved scope, or waiting on a user decision.
+- `Major`: ends `Fixed`, `Narrowed`, `Disproved`, `Waived`, `Stale`, or `Carried forward` when resolution requires an unapproved package or layer boundary crossing, an out-of-scope canonical owner edit, or a user decision; promote it if verification exposes serious ongoing delivery risk.
 - `Minor`: fixed when the change is cheap and clarifies the code, otherwise `Carried forward`, `Waived`, `Disproved`, or `Stale` with a reason.
 - `Question`: answered from code, docs, conventions, or the user, then converted to `Fixed` or `Narrowed` if a change is needed, `Disproved` if context refutes the structural risk, `Waived` if confirmed as an intentional bounded exception, `Stale` if checkout drift removed it, or `Carried forward` if awaiting an out-of-scope decision.
+
+When the right fix is out of reach, carry the finding forward rather than substituting a workaround in the wrong layer, which would add the kind of drift this phase removes.
 
 `Not covered` rows are review gaps, not repair targets: they stay in the gate status until a fresh review closes them. A `Not review-relevant` row whose path actually owns an invariant, abstraction, lifecycle, cache, serializer, permission boundary, adapter, or extension point is the same kind of gap: name it in the gate status rather than repairing around it. Each `Intentional exception` row that a selected finding or repair touches ends `Confirmed` or `Challenged` with evidence; untouched rows keep their review status.
 
@@ -53,11 +76,17 @@ Severity sets the bar for each row:
    rm -r "$(dirname "$tmp_index")"
    ```
 2. Share the ledger and a short plan (accepted items, files or boundaries, expected behavior, verification), then continue; ordinary in-scope edits need no further approval.
-3. Fix blockers first; an unresolved independent item does not hold back other confirmed fixes.
-4. Make the smallest cohesive change that removes each verified failure while preserving approved behavior, public contracts, and bounded exceptions, judged by the structural standards in `SKILL.md`. Never preserve dead pass-through shims, anti-invariant guards, or weakened invariants in production code solely to keep outdated or implementation-coupled synthetic test expectations green; update obsolete test expectations to assert real observable behavior instead, or carry the finding forward and escalate when test edits fall outside authorized scope or repository rules.
-5. For a threshold finding, recompute physical line counts (`wc -l`) and apply the 350-line gate. A `crossed 350` file gets the smallest cohesive separation within the current package and layer only when that separation respects canonical ownership, or a cohesive-file waiver when splitting would hurt locality or contracts. An `already over 350` file gets new behavior placed with its rightful owner instead of another responsibility, and a refreshed waiver if a cohesive file still grows or if baseline inspection confirms the change neither added a responsibility, widened coupling or fan-out exposure, nor duplicated or entrenched a bad ownership boundary. Extraction within the current package and layer is in scope; when the canonical owner sits across an unapproved package or layer boundary, do not move or extract a helper into the wrong layer as a local workaround—carry the finding forward with its scope, owner, risk, and verification plan.
+3. Fix blockers first, and carry every selected finding to a disposition. An unresolved independent item does not hold back other confirmed fixes, and a minor side effect of an in-scope repair goes in the summary rather than stopping the work. Treat warnings in the report, review comments, or another agent's notes as claims to check, not as rules that end the repair.
+4. Make the smallest cohesive change that removes each verified failure while preserving approved behavior, public contracts, and bounded exceptions, judged by the structural standards in `SKILL.md`. Three checks keep the repair from creating the next finding:
+   - **Incumbent first.** Before creating any helper, utility file, hook, adapter, or shared module, whether to consolidate duplicates or to decompose a `>= 350`-line file, run the outward search in [reuse-lenses.md](reuse-lenses.md#find-the-incumbent). Prefer adopting or adapting an incumbent over a new thin wrapper file.
+   - **Layer neutrality.** Before placing helpers, hooks, types, imports, branches, or exports into a shared, neutral, or dispatching file, check dependency direction. Keep feature-specific code in its owning feature, or invert host-to-feature coordination through a feature-agnostic extension point or capability contract. If neither fits the approved scope, carry the finding forward.
+   - **Tests follow behavior.** When a test expectation is outdated or coupled to the implementation, update it to assert real observable behavior, or carry the finding forward and escalate when test edits fall outside authorized scope or repository rules. Production code does not keep a dead pass-through shim, an anti-invariant guard, or a weakened invariant just to hold a test green.
+5. For a threshold finding, recompute physical line counts (`wc -l`) and apply the 350-line gate:
+   - A `crossed 350` file gets the smallest cohesive separation within the current package and layer when that respects canonical ownership, or a cohesive-file waiver when splitting would hurt locality or contracts.
+   - An `already over 350` file gets new behavior placed with its rightful owner instead of another responsibility. Refresh its waiver when a cohesive file still grows, or when baseline inspection confirms the change neither added a responsibility, widened coupling or fan-out exposure, nor duplicated or entrenched a bad ownership boundary.
+   - Extraction within the current package and layer is in scope. When the canonical owner sits across an unapproved package or layer boundary, carry the finding forward with its scope, owner, risk, and verification plan.
 
-Ask again before dependency changes, destructive actions, external mutations, or scope expansion.
+Ask first before dependency changes, destructive actions, external mutations, or scope expansion.
 
 ## Behavior Parity
 
@@ -68,21 +97,29 @@ Structural fixes preserve behavior unless a product change is separately approve
 - emits the same output shape and format;
 - keeps the behavior of any removed override, callback, or special case.
 
-Extracting hooks, closures, stateful helpers, or module exports across files can alter render-cycle capture, hook ordering, async lifecycle or cancellation semantics, or bundler and re-export behavior; a superficial "code only moved" static trace is not sufficient for stateful, reactive, concurrent, or async code. Never treat unrelated passing test suites, direct tests unchecked for test mirages, or self-review by the author or solution prescriber—especially during single-turn pre-authorized `review + fix`—as proof of behavior parity.
+Settle each surface with the cheapest sufficient evidence:
 
-Settle each surface with the cheapest sufficient evidence: a static trace only for pure stateless moves, existing direct tests verified to exercise the changed paths without test mirages (pre-action state already matching post-action assertions, omitted call-count assertions after resetting mocks or spies, over-mocked internal seams that mock away the refactored owner boundary, or synthetic sequences skipping real wiring or upstream phases), or a targeted check where logic was rewritten (respecting repository limits on adding new tests or starting local servers). Verification is where this phase spends most of its time, so stop once each surface is settled. Exhaustive input matrices and throwaway differential harnesses rarely prove more than a trace and direct tests already do; reserve them for rewritten logic whose behavior direct tests cannot pin down.
+- **A static trace** is enough for a pure stateless move. Extracting hooks, closures, stateful helpers, or module exports across files can alter render-cycle capture, hook ordering, async lifecycle or cancellation semantics, or bundler and re-export behavior, so "the code only moved" does not settle stateful, reactive, concurrent, or async code.
+- **Existing direct tests** are enough when they exercise the changed paths and are free of the test mirages listed under `Dismissing A Candidate` in [../SKILL.md](../SKILL.md). Over-mocking matters most here: a test that mocks away the refactored owner boundary proves nothing about it.
+- **A targeted check** is needed where logic was rewritten, within repository limits on adding tests or starting local servers.
+
+Unrelated passing suites and self-review by whoever wrote or prescribed the fix, including in a single-turn `review + fix`, do not prove parity. Verification is where this phase spends most of its time, so stop once each surface is settled. Exhaustive input matrices and throwaway differential harnesses rarely prove more than a trace and direct tests already do; reserve them for rewritten logic whose behavior direct tests cannot pin down.
 
 Record each surface as `Preserved`, `Intentional change`, `Potential regression`, or `Not covered`. When parity stays uncertain, narrow the fix, add a targeted check if permitted, or carry the risk forward; recommend `$bugbot` with `Diff: repair delta` against the pre-repair snapshot when the user wants a defect and user-visible regression gate.
 
 ## Verify
 
-Run targeted tests, type checks, lint, builds, or non-destructive runtime checks in proportion to the change, plus the repository's required gates, while strictly respecting repository limits on creating new tests or starting local dev servers. Inspect new lint or typecheck warnings (not only non-zero exit codes) and check repository module and export rules on any newly extracted or split files. Reuse an earlier result only when it covers the final code, and say that it was reused.
+Run targeted tests, type checks, lint, builds, or non-destructive runtime checks in proportion to the change, plus the repository's required gates, within repository limits on creating new tests or starting local dev servers. Inspect new lint or typecheck warnings, not only non-zero exit codes, and check repository module and export rules on any newly extracted or split files. Reuse an earlier result only when it covers the final code, and say that it was reused.
 
-Report direct automated test coverage for the modified files explicitly—state `0%` direct test coverage when only adjacent or unrelated test suites ran and passed, and inspect passing direct tests for test mirages (as defined under Behavior Parity) before certifying `Behavior Parity: Preserved` or citing them as evidence. If a check fails, correct it only with evidence-backed, in-scope changes—updating obsolete implementation-coupled test expectations to assert real observable behavior rather than preserving dead shims, anti-invariant guards, or weakened production invariants, and stopping to carry forward or escalate when test edits or the next attempt would violate repository rules, broaden behavior, or need new authority. Finish by inspecting the diff: each selected failure is resolved, nothing unrelated changed, and the index, branches, and remotes are untouched.
+Report direct automated test coverage for the modified files explicitly. State `0%` when only adjacent or unrelated suites ran and passed, and check passing direct tests for mirages before citing them for `Preserved`.
 
-Never start an automatic `review-fix-review` loop. Whenever structural refactoring modifies stateful, concurrent, locking, async-lifecycle, or cross-boundary ownership code with `0%` direct test coverage or under single-turn `review + fix` hot context, explicitly recommend a bounded, fresh-context delta re-scan (for example `$bugbot` with `Diff: repair delta` against the pre-repair snapshot, or a cold-context review) in the repair summary.
+If a check fails, correct it with evidence-backed, in-scope changes. Stop and carry forward or escalate when test edits or the next attempt would violate repository rules, broaden behavior, or need new authority.
 
-Leave fixes unstaged, and take no Git or external action, such as staging, committing, pushing, switching branches, or deploying, that the user did not separately request. When the review covered the staged diff, note that the staged snapshot still contains the original issues. If a tool changes the index, restore only that delta and disclose it.
+Finish by inspecting the diff: each selected failure is resolved, no shared, neutral, or dispatching file gained feature-specific imports, exports, branches, or business rules, nothing unrelated changed, and the index, branches, and remotes are untouched.
+
+**Delta re-scan.** Review and fix never loop on their own. Recommend a bounded, fresh-context re-scan in the summary (for example `$bugbot` with `Diff: repair delta` against the pre-repair snapshot, or a cold-context review) when structural refactoring modified stateful, concurrent, locking, async-lifecycle, or cross-boundary ownership code and either direct test coverage is `0%` or the review and fix ran in one turn. The context that prescribed the change is the least likely to notice what it broke.
+
+Leave fixes unstaged. Staging, committing, pushing, switching branches, deploying, and other Git or external actions each need the user's separate request. When the review covered the staged diff, note that the staged snapshot still contains the original issues. If a tool changes the index, restore only that delta and disclose it.
 
 ## New Findings
 
@@ -98,9 +135,9 @@ Return a concise Markdown summary containing:
   | ID / row | Severity | Disposition | Structural evidence | Behavior parity | Next action |
   | --- | --- | --- | --- | --- | --- |
 
-- changed files, verification commands and outcomes (including any new lint or typecheck warnings), and direct automated test coverage for the modified files (explicitly stating `0%` direct test coverage when only adjacent or unrelated suites ran)
+- changed files, verification commands and outcomes (including any new lint or typecheck warnings), and direct automated test coverage for the modified files, including `0%`
 - the pre-repair snapshot tree ID
-- bounded fresh-context delta re-scan recommendation (for example `$bugbot` with `Diff: repair delta` against the pre-repair snapshot, or a cold-context review) whenever structural refactoring modified stateful, concurrent, locking, async-lifecycle, or cross-boundary ownership code with `0%` direct test coverage or under single-turn `review + fix` hot context
+- the delta re-scan recommendation, when `Verify` calls for one
 - the overall gate status: unselected findings, open `Not covered` rows, misclassified `Not review-relevant` rows, and challenged intentional exceptions still count, so a resolved subset does not clear the gate
 - distinct new issues awaiting confirmation
 - Git state: fixes left unstaged, and the index, commits, branches, remotes, and external systems unchanged

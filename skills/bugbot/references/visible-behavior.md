@@ -49,7 +49,7 @@ A user-visible change is not a regression when a product decision stands behind 
 
 - Record each confirmed decision in the ledger as `Intentional change`, naming its source.
 - A degraded outcome with no intent source is measured against the preserved baseline and becomes a finding when it meets the `Finding Bar`.
-- A visible change whose harm depends on a product decision that no source confirms, such as a removed option some users may rely on, is `Not covered`: name the missing decision as its blocker and where it could be settled. Until then the report is incomplete and the recommendation cannot be better than `Discuss`.
+- A visible change whose harm depends on a product decision that no source confirms, such as a removed option some users may rely on, is `Not covered`: name the missing decision as its blocker and where it could be settled. Until then the report is incomplete and the recommendation cannot be better than `Discuss`. When a change clearly replaces an entire legacy UI surface with a redesigned interaction and no external product spec was supplied, group the unconfirmed redesign deltas under a single product-intent `Not covered` question (or `Reviewed - no bug found` where no capability or information is lost) rather than emitting a cascade of separate parity findings that pressure repair into re-implementing legacy quirks.
 - A visible change that leaves users no worse off whether or not it was intended, such as reworded copy or a layout shift that loses no capability or information, is `Reviewed - no bug found`, with the visible delta noted in its evidence.
 - Never call a deliberate product change a regression just because users will notice it.
 
