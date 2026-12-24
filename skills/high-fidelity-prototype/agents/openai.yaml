@@ -1,0 +1,4 @@
+interface:
+  display_name: "High Fidelity Prototype"
+  short_description: "Build and verify interactive web and native prototypes"
+  default_prompt: "Use $high-fidelity-prototype to build a replayable prototype of this flow, preserve the existing interactions, and show what was simulated and verified."
