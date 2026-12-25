@@ -501,6 +501,38 @@ const skillTranslations: Partial<Record<Locale, Record<string, SkillTranslation>
         { description: "已记录追问行为和会话生命周期说明。", label: "参考" },
       ],
     },
+    "aside-devtools": {
+      category: "浏览器调试",
+      blurb: "通过 Codex 浏览器扩展或 Chrome DevTools MCP 调试 Aside 标签页。",
+      lead: "在问题发生的 Aside 标签页中追踪失败请求、检查布局或分析性能。",
+      overview:
+        "需单独安装官方 aside-browser 技能。用 $aside-devtools 显式调用，支持斜杠命令的环境也可使用 /aside-devtools。普通页面检查沿用 Aside 官方流程。深入调试时，Codex 可以通过浏览器扩展接管目标标签页，Antigravity 可以通过专门连接 Aside 的 DevTools MCP 服务进行检查。",
+      bestFor: [
+        "结合请求详情和控制台消息排查 HTTP 错误。",
+        "通过扩展查看原始 CDP 事件或设置断点。",
+        "使用支持相应功能的 MCP 服务记录性能轨迹、获取堆快照、模拟运行环境或执行 Lighthouse 审计。",
+      ],
+      workflow: [
+        "确认目标标签页，选择能回答问题且访问范围最小的方式。",
+        "验证连接和目标页实际支持的操作，再开始采集。",
+        "只收集与问题相关的数据，完成后恢复临时设置并保留用户原有的标签页。",
+      ],
+      outputs: [
+        "针对目标页的调试结论、相关证据和未能采集的内容。",
+        "连接失败时，指出扩展或远程调试在哪一步受阻。",
+      ],
+      guardrails: [
+        "同一标签页只使用一个控制通道，并对请求中的敏感信息脱敏。",
+        "连接 MCP 前说明它可能访问所有标签页，由用户确认远程调试授权。",
+      ],
+      entryPoints: [
+        { label: "工作流", description: "显式调用、通道选择和调试后清理。" },
+        { label: "Codex 浏览器扩展", description: "识别并接管 Aside 标签页，验证原始 CDP 访问能力。" },
+        { label: "扩展连接恢复", description: "排查扩展和 Native Messaging 连接故障。" },
+        { label: "Chrome DevTools MCP", description: "检查服务、选择目标页并采集调试证据。" },
+        { label: "连接检查", description: "在 macOS 上只读检查调试端口和 MCP 配置，无需接管页面。" },
+      ],
+    },
     bugbot: {
       category: "代码审查",
       blurb: "持久化引入 Bug 与用户可见回归报告，并识别报告修复意图。",
