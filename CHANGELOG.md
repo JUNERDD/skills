@@ -4,6 +4,14 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.31] - 2026-12-25
+
+### Changed
+
+- Add the aside-devtools skill for debugging an existing Aside tab through the Codex browser extension or Chrome DevTools MCP. Use $aside-devtools to invoke it with the separately installed aside-browser skill.
+- Document how to verify CDP commands after permission changes and diagnose Native Messaging issues. Include a read-only macOS connection check.
+- Add installation instructions and English and Chinese catalog entries.
+
 ## [0.2.30] - 2026-12-24
 
 ### Changed
