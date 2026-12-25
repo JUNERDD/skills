@@ -38,6 +38,7 @@ If you are deciding what to install, start here:
 - [`multitask-coordinator`](#multitask-coordinator) - coordinate multi-step work across subagents and sub-task sessions with hierarchical task and decision ownership
 - [`plan-mode`](#plan-mode) - create directory-backed editable implementation plans within the requested scope
 - [`debug`](#debug) - batch broad first-pass breakpoints, then prove, repair, and verify runtime bugs
+- [`aside-devtools`](#aside-devtools) - inspect an Aside tab through the Codex Browser extension or Chrome DevTools MCP
 - [`bugbot`](#bugbot) - persist introduced-bug and user-visible regression reports, then recognize report-repair intent
 - [`thermobot`](#thermobot) - write harsh structural and hack-like shortcut reports, then resolve the findings you want fixed
 - [`artifact-template-soft-focus-color-haze`](#artifact-template-soft-focus-color-haze) - create restrained abstract color-haze images from mode-specific style references
@@ -79,6 +80,7 @@ Examples:
 
 ```bash
 npx skills@latest add JUNERDD/skills --skill debug
+npx skills@latest add JUNERDD/skills --skill aside-devtools
 npx skills@latest add JUNERDD/skills --skill git-commit
 npx skills@latest add JUNERDD/skills --skill mr
 npx skills@latest add JUNERDD/skills --skill split-commits
@@ -501,6 +503,20 @@ python3 skills/debug/scripts/local_log_collector/main.py \
   --session-id "demo-session"
 ```
 
+### `aside-devtools`
+
+[`skills/aside-devtools/`](./skills/aside-devtools/) supplements the separately installed official `aside-browser` skill. Invoke it explicitly with `$aside-devtools` or `/aside-devtools` in hosts that expose slash commands. For example, ask `$aside-devtools Check why Save returned HTTP 500 on my current Aside tab without reloading it.`
+
+Page checks use the official Aside workflow. For DevTools work, Codex can claim the target tab through the Browser extension for raw CDP events and breakpoints. Antigravity can use an Aside-connected `chrome-devtools-aside` MCP server for console and network inspection, performance traces, heap snapshots, emulation and Lighthouse when available. The MCP connection can expose all open tabs and may require remote-debugging consent.
+
+```bash
+npx skills@latest add JUNERDD/skills --skill aside-devtools
+```
+
+- [Workflow and channel selection](./skills/aside-devtools/SKILL.md)
+- [Codex extension access](./skills/aside-devtools/references/extension-takeover.md) and [connection recovery](./skills/aside-devtools/references/connection-recovery.md)
+- [Chrome DevTools MCP setup](./skills/aside-devtools/references/chrome-devtools-mcp.md) and [read-only macOS connection check](./skills/aside-devtools/scripts/check-aside-cdp.sh)
+
 ### `bugbot`
 
 [`skills/bugbot/`](./skills/bugbot/) uses a two-phase workflow for local branch, commit-range, or uncommitted changes and replaces the former `regression-review` and `receiving-regression-review` skills. Detection records the reviewed HEAD, baseline, and change-set fingerprint (noting any unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs into coherent behavior groups with out-of-diff sweeps, applies matching invariant candidate lenses when relevant, and traces affected behavior contracts through relevant callers, state transitions, intermediate outcomes, and failure paths. User-visible regressions are bugs too: every touched visible surface (routes, commands, API responses, defaults, loading/error/permission/session behavior, exports, emails, persisted output) gets a ledger row, refactors are checked for source, guard, and output parity, scoped behavior graphs record baseline-versus-after deltas when they clarify a path, and product decisions backed by a source outside the diff are recorded as intentional changes rather than findings. Important dismissed candidates need concrete evidence that prevents the failure—including non-normal exits and all codebase writers for shared or unkeyed mutable state—while material unresolved assumptions remain coverage gaps. Completion requires accounting for both changed areas and affected behaviors. Every distinct verified bug is persisted in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and evidence files. The directory is detection's only write: reviewed code and Git state remain untouched during that phase.
@@ -670,6 +686,14 @@ When you add more skills later:
 │   └── images/
 │       └── dashboard-overview.png
 └── skills/
+    ├── aside-devtools/
+    │   ├── SKILL.md
+    │   ├── agents/openai.yaml
+    │   ├── references/
+    │   │   ├── chrome-devtools-mcp.md
+    │   │   ├── connection-recovery.md
+    │   │   └── extension-takeover.md
+    │   └── scripts/check-aside-cdp.sh
     ├── comment-strategist/
     │   ├── SKILL.md
     │   └── agents/

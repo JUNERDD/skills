@@ -1,0 +1,7 @@
+interface:
+  display_name: "Aside DevTools"
+  short_description: "Debug Aside tabs via the Codex extension or DevTools MCP"
+  default_prompt: "Use $aside-devtools to inspect the current Aside tab and diagnose the failed request with console and network evidence."
+
+policy:
+  allow_implicit_invocation: false
