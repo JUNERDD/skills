@@ -1,10 +1,11 @@
-# Aside extension takeover
+# ChatGPT extension takeover in Aside (Codex only)
 
-Use this additional procedure only after the official Aside foundation in
-[SKILL.md](../SKILL.md#load-the-official-foundation) has been loaded and the
-task requires the external extension route. The Browser instructions below
-apply to that route; official Aside setup and page workflows remain governed
-by `aside-browser`. Read this reference before extension runtime setup or claims.
+If the current harness is unknown or is not Codex, skip extension discovery
+and return to [channel selection](../SKILL.md#choose-the-channel).
+
+In Codex, load the [official Aside foundation](../SKILL.md#load-the-official-foundation)
+first. Follow this procedure only for the external ChatGPT browser extension.
+Verify that the current runtime exposes the target Aside tab before claiming it.
 
 ## Locate the Browser instructions
 
@@ -90,9 +91,12 @@ Verify only the levels needed for the task.
    `browser.user.claimTab()`. Verify `tab.url()`, `tab.title()` and a usable
    `tab.playwright.domSnapshot()`. This confirms the extension can read the page.
 2. **CDP availability.** Check `tab.capabilities.list()` on that tab. If
-   `cdp` is absent, follow [CDP permission recovery](connection-recovery.md#cdp-permission-recovery).
-   Report the result for this session only. If present, get the capability
-   and read its complete `documentation()` before issuing commands.
+   `cdp` is absent, report the limitation for this session. When permitted,
+   release the tab and try [native Aside CDP](aside-native-cdp.md) for the
+   missing operation. For extension-specific diagnosis, follow
+   [CDP permission recovery](connection-recovery.md#cdp-permission-recovery).
+   If `cdp` is present, get the capability and read its complete
+   `documentation()` before issuing commands.
 3. **Command access.** Start with `DOM.getDocument` at depth 0 and
    `Runtime.evaluate` of `document.title`. Check the document root and compare
    the title with the verified tab. For deeper inspection, verify the specific
@@ -117,6 +121,10 @@ navigation and reselect the browser only when connection evidence requires it.
   `cdp.readEvents()` before the triggering action. Read with `afterSequence`
   and page through `hasMore` within the relevant time window and payload
   bounds. Report incomplete capture instead of implying there were no events.
+- For an uncaught exception, inspect `Runtime.exceptionThrown`. For a pausing
+  breakpoint, verify the bound script and location, then match the breakpoint
+  ID in `Debugger.paused` and check the call frame. Resume a task-induced pause
+  and verify `Debugger.resumed` unless the user requested a paused handoff.
 - For an HTTP error, inspect `Network.responseReceived` status and the relevant
   response body. A completed HTTP 4xx/5xx response can emit `loadingFinished`;
   absence of `loadingFailed` does not prove success. Console API calls and

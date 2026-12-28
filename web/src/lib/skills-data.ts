@@ -738,24 +738,24 @@ export const SKILLS: SkillDetail[] = [
     slug: "aside-devtools",
     title: "aside-devtools",
     category: "Browser debugging",
-    blurb: "Inspect an Aside tab through the Codex Browser extension or Chrome DevTools MCP.",
+    blurb: "Debug Aside tabs with native Aside CDP or the ChatGPT browser extension in Codex.",
     lead:
       "Trace a failed request, inspect a layout or measure performance in the Aside tab where the issue occurs.",
     overview:
-      "Install the official aside-browser skill separately. Invoke $aside-devtools explicitly, or use /aside-devtools in hosts that support slash commands. Page checks follow the official Aside workflow. For deeper inspection, Codex can claim a tab through the Browser extension and Antigravity can connect through an Aside-specific DevTools MCP server.",
+      "Install the official aside-browser skill separately. Invoke $aside-devtools explicitly, or use /aside-devtools in hosts that support slash commands. Ordinary page checks follow the official Aside workflow. For memory leak investigations and local file imports, all hosts prefer native Aside CDP. For other deep debugging, Codex prefers the ChatGPT browser extension and can fall back to native Aside CDP. Other hosts, including Antigravity and Claude Code, use native Aside CDP and skip the extension. Chrome DevTools MCP provides specialized tools on any host.",
     bestFor: [
       "Matching an HTTP error to the request and console messages that explain it.",
-      "Inspecting raw CDP events or setting breakpoints through the extension.",
+      "Tracing network events in order or pausing at a breakpoint when the debugger supports it.",
       "Running performance traces, heap snapshots, emulation or Lighthouse with a compatible MCP server.",
     ],
     workflow: [
-      "Identify the requested tab and choose the narrowest channel that can answer the question.",
+      "Match the target tab and choose a channel based on the host and the evidence needed.",
       "Verify the connection and the operations available on the target before capturing evidence.",
       "Collect only relevant data, then restore temporary settings and leave the user's tabs open.",
     ],
     outputs: [
       "Findings tied to the inspected tab, with the supporting evidence and any gaps in capture.",
-      "A diagnosis of extension or remote-debugging connection failures when access is blocked.",
+      "A diagnosis of remote-debugging failures or, in Codex, ChatGPT extension connection issues.",
     ],
     guardrails: [
       "Use one control channel per tab and redact sensitive request data.",
@@ -768,22 +768,27 @@ export const SKILLS: SkillDetail[] = [
         description: "Explicit invocation, channel selection and cleanup.",
       },
       {
-        label: "Codex Browser extension",
+        label: "Native Aside CDP",
+        path: "skills/aside-devtools/references/aside-native-cdp.md",
+        description: "Capture events in the Aside REPL, check command support and detach safely.",
+      },
+      {
+        label: "ChatGPT extension (Codex only)",
         path: "skills/aside-devtools/references/extension-takeover.md",
         description: "Identify the Aside tab, claim it and verify raw CDP access.",
       },
       {
-        label: "Extension recovery",
+        label: "Extension recovery (Codex only)",
         path: "skills/aside-devtools/references/connection-recovery.md",
         description: "Diagnose extension and Native Messaging failures.",
       },
       {
         label: "Chrome DevTools MCP",
         path: "skills/aside-devtools/references/chrome-devtools-mcp.md",
-        description: "Check the server, select the target and capture DevTools evidence.",
+        description: "Connect to Aside for Lighthouse, trace analysis, heap snapshots or emulation.",
       },
       {
-        label: "Connection check",
+        label: "MCP connection check",
         path: "skills/aside-devtools/scripts/check-aside-cdp.sh",
         description: "Inspect the macOS debugging endpoint and MCP configuration without attaching.",
       },

@@ -38,7 +38,7 @@ If you are deciding what to install, start here:
 - [`multitask-coordinator`](#multitask-coordinator) - coordinate multi-step work across subagents and sub-task sessions with hierarchical task and decision ownership
 - [`plan-mode`](#plan-mode) - create directory-backed editable implementation plans within the requested scope
 - [`debug`](#debug) - batch broad first-pass breakpoints, then prove, repair, and verify runtime bugs
-- [`aside-devtools`](#aside-devtools) - inspect an Aside tab through the Codex Browser extension or Chrome DevTools MCP
+- [`aside-devtools`](#aside-devtools) - debug Aside tabs with native Aside CDP or the ChatGPT browser extension in Codex
 - [`bugbot`](#bugbot) - persist introduced-bug and user-visible regression reports, then recognize report-repair intent
 - [`thermobot`](#thermobot) - write harsh structural and hack-like shortcut reports, then resolve the findings you want fixed
 - [`artifact-template-soft-focus-color-haze`](#artifact-template-soft-focus-color-haze) - create restrained abstract color-haze images from mode-specific style references
@@ -507,15 +507,18 @@ python3 skills/debug/scripts/local_log_collector/main.py \
 
 [`skills/aside-devtools/`](./skills/aside-devtools/) supplements the separately installed official `aside-browser` skill. Invoke it explicitly with `$aside-devtools` or `/aside-devtools` in hosts that expose slash commands. For example, ask `$aside-devtools Check why Save returned HTTP 500 on my current Aside tab without reloading it.`
 
-Page checks use the official Aside workflow. For DevTools work, Codex can claim the target tab through the Browser extension for raw CDP events and breakpoints. Antigravity can use an Aside-connected `chrome-devtools-aside` MCP server for console and network inspection, performance traces, heap snapshots, emulation and Lighthouse when available. The MCP connection can expose all open tabs and may require remote-debugging consent.
+Ordinary page checks follow the official Aside workflow. For memory leak investigations and local file imports, all hosts prefer native Aside CDP. For other deep debugging, Codex prefers the ChatGPT browser extension and can fall back to native Aside CDP. Other hosts, including Antigravity and Claude Code, use native Aside CDP and skip the extension entirely. Check the commands and events available on the target before relying on exception capture or pausing breakpoints.
+
+Chrome DevTools MCP supplements either route with dedicated tools for Lighthouse, trace analysis, heap snapshots and emulation. Native Aside CDP works without an MCP server. Connecting an MCP server such as `chrome-devtools-aside` can expose all open tabs and may require remote-debugging consent.
 
 ```bash
 npx skills@latest add JUNERDD/skills --skill aside-devtools
 ```
 
 - [Workflow and channel selection](./skills/aside-devtools/SKILL.md)
-- [Codex extension access](./skills/aside-devtools/references/extension-takeover.md) and [connection recovery](./skills/aside-devtools/references/connection-recovery.md)
-- [Chrome DevTools MCP setup](./skills/aside-devtools/references/chrome-devtools-mcp.md) and [read-only macOS connection check](./skills/aside-devtools/scripts/check-aside-cdp.sh)
+- [Native Aside CDP](./skills/aside-devtools/references/aside-native-cdp.md)
+- [ChatGPT browser extension access](./skills/aside-devtools/references/extension-takeover.md) and [connection recovery](./skills/aside-devtools/references/connection-recovery.md) (Codex only)
+- [Chrome DevTools MCP setup](./skills/aside-devtools/references/chrome-devtools-mcp.md) and [read-only macOS MCP connection check](./skills/aside-devtools/scripts/check-aside-cdp.sh)
 
 ### `bugbot`
 
@@ -690,6 +693,7 @@ When you add more skills later:
     │   ├── SKILL.md
     │   ├── agents/openai.yaml
     │   ├── references/
+    │   │   ├── aside-native-cdp.md
     │   │   ├── chrome-devtools-mcp.md
     │   │   ├── connection-recovery.md
     │   │   └── extension-takeover.md
