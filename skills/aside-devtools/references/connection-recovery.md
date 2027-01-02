@@ -1,10 +1,13 @@
-# Aside connection recovery
+# ChatGPT extension recovery in Aside (Codex only)
 
-This reference supplements the official `aside-browser` workflow for the
-external Browser extension bridge. Use it when repair of that bridge is
-requested or live evidence shows the Aside target cannot be identified,
-claimed, or debugged through it. Follow the current official skill for Aside
-CLI installation, updates, or guide failures.
+If the current harness is unknown or is not Codex, skip extension and Native
+Messaging checks and return to [channel selection](../SKILL.md#choose-the-channel).
+
+In Codex, use this reference for extension diagnosis or repair, or when the
+task requires the extension and it fails. For ordinary debugging, identify
+the failing step and follow [channel selection](../SKILL.md#choose-the-channel)
+before considering a session reset or permission change. Follow the official
+`aside-browser` skill for Aside CLI installation, updates or guide failures.
 
 Missing Browser setup documentation is a separate issue: resolve it through
 [extension-takeover.md](extension-takeover.md) before diagnosing the bridge.
@@ -56,7 +59,7 @@ After a refresh, follow the runtime's first-call instructions again, match
 the same Aside target and check `tab.capabilities.list()`. If `cdp` appears,
 run the [read-only command checks](extension-takeover.md#claim-and-verify).
 If it remains absent or a refresh is unsafe, report the session limitation
-and follow the [channel guidance](../SKILL.md#connect-and-verify). Skip
+and follow the [channel guidance](../SKILL.md#choose-the-channel). Skip
 Native Messaging repairs when the extension already reads the page.
 
 ## Native Messaging registration

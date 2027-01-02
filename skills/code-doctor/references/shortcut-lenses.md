@@ -61,7 +61,7 @@ When these no longer line up, treat the mismatch as a lead even before any runti
 
 ## Intentional Exceptions
 
-A shortcut is an intentional exception, not a finding, when it is deliberate and bounded: a migration shim, compatibility layer, or temporary workaround whose scope, owner, and exit trigger are stated by a source outside the reviewed diff, such as requirements, an issue, a PR description, design or migration notes, an unchanged caller contract, or the user. A comment that the diff itself adds or modifies is not such a source.
+A shortcut is an intentional exception, not a finding, when it is deliberate and bounded: a migration shim, compatibility layer, or temporary workaround whose scope, owner, and exit trigger are corroborated outside the reviewed diff per `Evidence And Exclusion Bar` #2 in [../SKILL.md](../SKILL.md#evidence-and-exclusion-bar).
 
 - Record each one in `coverage.md` with status `Intentional exception` and evidence naming its scope, owner, exit trigger, and source.
 - An exception that has outgrown its stated scope, has no exit trigger, or lacks a corroborating source is a finding, often a `Question`.
@@ -69,6 +69,8 @@ A shortcut is an intentional exception, not a finding, when it is deliberate and
 ## Resolving Shortcut Findings
 
 The fix phase treats shortcut findings as claims about ownership. Verify the current owner of the invariant or boundary before changing any fallback, guard, workaround, or competing abstraction. A cited owner that no longer exists, or never owned the concern, makes the finding `Disproved` or `Stale`.
+
+- **Subtractive check first:** when the reviewed diff itself introduced a non-essential indirection, secondary table/cache, or unsupported speculative branch that fractured ownership, prefer retiring or narrowing that diff-added sub-mechanism over building deeper stores or synchronization layers around it.
 
 - **Impossible-state fallback:** repair the owner or make the contract change explicit first. Deleting the fallback alone is not a fix while the invalid state can still be produced upstream, and a fallback that guards a real external, legacy, or compatibility boundary stays.
 - **Root-cause masking:** repair or re-own the source, then remove the symptom patch. Do not answer one local patch with a second patch earlier in the flow unless that earlier layer truly owns the invariant.

@@ -1,6 +1,6 @@
 # User-Visible Behavior
 
-Bugbot treats a user-visible regression as a production bug: when a change leaves a user journey, default, state, or output worse than the baseline and no product decision explains it, the regression is a finding under the `Finding Bar` in [../SKILL.md](../SKILL.md). Use this reference during `Map Affected Behavior` and the sweep whenever the change set can reach something a user, client, or downstream consumer observes, and during the fix phase when a selected finding or open surface concerns visible behavior.
+The correctness lens treats a user-visible regression as a production bug: when a change leaves a user journey, default, state, or output worse than the baseline and no product decision explains it, the regression is a finding under the `Finding Bar` in [correctness](correctness.md#finding-bar). Use this reference during `Map Affected Behavior` and the sweep whenever the change set can reach something a user, client, or downstream consumer observes, and during the fix phase when a selected finding or open surface concerns visible behavior.
 
 ## Visible Surfaces
 
@@ -45,7 +45,7 @@ When the visible input source, intermediate payload, final output, and required 
 
 ## Intentional Visible Changes
 
-A user-visible change is not a regression when a product decision stands behind it. Accept that decision only from a source outside the reviewed diff, such as requirements, an issue, a PR description, a design doc, or a user instruction; a comment the diff adds or modifies is not enough.
+A user-visible change is not a regression when a product decision stands behind it, corroborated outside the reviewed diff per `Evidence And Exclusion Bar` #2 in [../SKILL.md](../SKILL.md#evidence-and-exclusion-bar).
 
 - Record each confirmed decision in the ledger as `Intentional change`, naming its source.
 - A degraded outcome with no intent source is measured against the preserved baseline and becomes a finding when it meets the `Finding Bar`.

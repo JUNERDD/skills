@@ -32,15 +32,15 @@ If you are deciding what to install, start here:
 - [`composable-components`](#composable-components) - author compound React APIs with genuinely configurable public parts
 - [`find-local-skill`](#find-local-skill) - decompose requests, then find relevant local skills
 - [`github-context7-research`](#github-context7-research) - verify library docs against version-matched source and history
+- [`how-why`](#how-why) - explain how project code works and trace the decisions behind it
 - [`git-commit`](#git-commit) - draft a Conventional Commit message from the staged diff
 - [`mr`](#mr) - use and maintain the Git MR/PR helper CLI
 - [`split-commits`](#split-commits) - split a mixed working tree into focused local commits
 - [`multitask-coordinator`](#multitask-coordinator) - coordinate multi-step work across subagents and sub-task sessions with hierarchical task and decision ownership
 - [`plan-mode`](#plan-mode) - create directory-backed editable implementation plans within the requested scope
 - [`debug`](#debug) - batch broad first-pass breakpoints, then prove, repair, and verify runtime bugs
-- [`aside-devtools`](#aside-devtools) - inspect an Aside tab through the Codex Browser extension or Chrome DevTools MCP
-- [`bugbot`](#bugbot) - persist introduced-bug and user-visible regression reports, then recognize report-repair intent
-- [`thermobot`](#thermobot) - write harsh structural and hack-like shortcut reports, then resolve the findings you want fixed
+- [`aside-devtools`](#aside-devtools) - debug Aside tabs with native Aside CDP or the ChatGPT browser extension in Codex
+- [Code Doctor](#code-doctor) - review behavior and structure together or separately, then verify authorized repairs
 - [`artifact-template-soft-focus-color-haze`](#artifact-template-soft-focus-color-haze) - create restrained abstract color-haze images from mode-specific style references
 - [`high-fidelity-prototype`](#high-fidelity-prototype) - build and test interactive prototypes from a brief, design reference, or existing product
 - [`product-motion-film`](#product-motion-film) - direct, animate, and review product films with motion and sound drawn from the product
@@ -91,8 +91,8 @@ npx skills@latest add JUNERDD/skills --skill exhaustive-code-slimmer
 npx skills@latest add JUNERDD/skills --skill composable-components
 npx skills@latest add JUNERDD/skills --skill find-local-skill
 npx skills@latest add JUNERDD/skills --skill github-context7-research
-npx skills@latest add JUNERDD/skills --skill bugbot
-npx skills@latest add JUNERDD/skills --skill thermobot
+npx skills@latest add JUNERDD/skills --skill how-why
+npx skills@latest add JUNERDD/skills --skill code-doctor
 npx skills@latest add JUNERDD/skills --skill artifact-template-soft-focus-color-haze
 npx skills@latest add JUNERDD/skills --skill high-fidelity-prototype
 npx skills@latest add JUNERDD/skills --skill product-motion-film
@@ -242,6 +242,27 @@ Key entry points:
 
 - Evidence workflow and guardrails: [`skills/github-context7-research/SKILL.md`](./skills/github-context7-research/SKILL.md)
 - MCP dependencies and automatic invocation policy: [`skills/github-context7-research/agents/openai.yaml`](./skills/github-context7-research/agents/openai.yaml)
+
+### `how-why`
+
+[`skills/how-why/`](./skills/how-why/) answers questions about the current project from source code and existing project records. Ask about the implementation, the design decision, or both. It cites the relevant code and history, labels inferences, and flags gaps in the record. It leaves the working tree untouched and does not run the project or its tests.
+
+Install:
+
+```bash
+npx skills@latest add JUNERDD/skills --skill how-why
+```
+
+Example questions:
+
+- `$how-why How does a skill slug become a localized detail page?`
+- `$how-why Why did we switch to one symlink per skill?`
+- `$how-why How does sync handle a missing installation, and why was that behavior chosen?`
+
+Key entry points:
+
+- [Code and history guidance](./skills/how-why/SKILL.md)
+- [Agent metadata](./skills/how-why/agents/openai.yaml)
 
 ### `git-commit`
 
@@ -507,77 +528,45 @@ python3 skills/debug/scripts/local_log_collector/main.py \
 
 [`skills/aside-devtools/`](./skills/aside-devtools/) supplements the separately installed official `aside-browser` skill. Invoke it explicitly with `$aside-devtools` or `/aside-devtools` in hosts that expose slash commands. For example, ask `$aside-devtools Check why Save returned HTTP 500 on my current Aside tab without reloading it.`
 
-Page checks use the official Aside workflow. For DevTools work, Codex can claim the target tab through the Browser extension for raw CDP events and breakpoints. Antigravity can use an Aside-connected `chrome-devtools-aside` MCP server for console and network inspection, performance traces, heap snapshots, emulation and Lighthouse when available. The MCP connection can expose all open tabs and may require remote-debugging consent.
+Ordinary page checks follow the official Aside workflow. For memory leak investigations and local file imports, all hosts prefer native Aside CDP. For other deep debugging, Codex prefers the ChatGPT browser extension and can fall back to native Aside CDP. Other hosts, including Antigravity and Claude Code, use native Aside CDP and skip the extension entirely. Check the commands and events available on the target before relying on exception capture or pausing breakpoints.
+
+Chrome DevTools MCP supplements either route with dedicated tools for Lighthouse, trace analysis, heap snapshots and emulation. Native Aside CDP works without an MCP server. Connecting an MCP server such as `chrome-devtools-aside` can expose all open tabs and may require remote-debugging consent.
 
 ```bash
 npx skills@latest add JUNERDD/skills --skill aside-devtools
 ```
 
 - [Workflow and channel selection](./skills/aside-devtools/SKILL.md)
-- [Codex extension access](./skills/aside-devtools/references/extension-takeover.md) and [connection recovery](./skills/aside-devtools/references/connection-recovery.md)
-- [Chrome DevTools MCP setup](./skills/aside-devtools/references/chrome-devtools-mcp.md) and [read-only macOS connection check](./skills/aside-devtools/scripts/check-aside-cdp.sh)
+- [Native Aside CDP](./skills/aside-devtools/references/aside-native-cdp.md)
+- [ChatGPT browser extension access](./skills/aside-devtools/references/extension-takeover.md) and [connection recovery](./skills/aside-devtools/references/connection-recovery.md) (Codex only)
+- [Chrome DevTools MCP setup](./skills/aside-devtools/references/chrome-devtools-mcp.md) and [read-only macOS MCP connection check](./skills/aside-devtools/scripts/check-aside-cdp.sh)
 
-### `bugbot`
+### Code Doctor
 
-[`skills/bugbot/`](./skills/bugbot/) uses a two-phase workflow for local branch, commit-range, or uncommitted changes and replaces the former `regression-review` and `receiving-regression-review` skills. Detection records the reviewed HEAD, baseline, and change-set fingerprint (noting any unreviewed branch commits outside uncommitted or staged-only scans), partitions large multi-subsystem diffs into coherent behavior groups with out-of-diff sweeps, applies matching invariant candidate lenses when relevant, and traces affected behavior contracts through relevant callers, state transitions, intermediate outcomes, and failure paths. User-visible regressions are bugs too: every touched visible surface (routes, commands, API responses, defaults, loading/error/permission/session behavior, exports, emails, persisted output) gets a ledger row, refactors are checked for source, guard, and output parity, scoped behavior graphs record baseline-versus-after deltas when they clarify a path, and product decisions backed by a source outside the diff are recorded as intentional changes rather than findings. Important dismissed candidates need concrete evidence that prevents the failure—including non-normal exits and all codebase writers for shared or unkeyed mutable state—while material unresolved assumptions remain coverage gaps. Completion requires accounting for both changed areas and affected behaviors. Every distinct verified bug is persisted in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and evidence files. The directory is detection's only write: reviewed code and Git state remain untouched during that phase.
-
-Bugbot recognizes repair intent from the full conversation, including an initial request to review and fix. Once the report is persisted, existing repair authorization carries into the fix phase without another approval round; review-only requests stop at the report. Clear repair intent with no narrower scope covers all unresolved findings in the latest unambiguous report, while semantic references select a subset; legacy `regression-review` reports and explicitly handed-over PR feedback are also accepted. Before restoring older behavior, repair verifies current inputs, guards, outputs, and intended product changes, and it gives every finding, touched intentional change, and open surface a disposition. Each repair also records a pre-repair snapshot of the working tree, without touching the index or refs, so a later `repair delta` review scans only what the repair changed. Repairs use targeted verification and required repository checks without unnecessary repeated testing. Bugbot still avoids staging, committing, pushing, or silently fixing distinct new issues.
-
-Install:
+[Code Doctor](./skills/code-doctor/SKILL.md) checks a change for production regressions and structural risks. The two reviews share a scope and Git snapshot. Each keeps its own evidence, coverage and recommendation. Request one check or run both with `$code-doctor`.
 
 ```bash
-npx skills@latest add JUNERDD/skills --skill bugbot
+npx skills@latest add JUNERDD/skills --skill code-doctor
 ```
 
-Best for:
+| Request | Outcome |
+| --- | --- |
+| `$code-doctor` | Review local edits, or the feature branch when the working tree is clean. Save both reports and leave the code untouched. |
+| `$code-doctor Check the staged changes for regressions only.` | Trace user-visible behavior, state transitions and failures using the index. |
+| `$code-doctor Review this branch for maintainability only.` | Check ownership, unnecessary complexity, duplicated logic and file cohesion. |
+| `$code-doctor Review and fix the current changes.` | Decide which verified issues need action, group shared causes, repair within scope and verify. |
+| `$code-doctor Fix B1 and F2 from the last report.` | Target the named findings and show remaining risks separately. |
+| `$code-doctor Verify the last repair.` | Check the original goal, each selected issue and new regressions without editing code or restarting a full review. |
 
-- reviewing current branch changes against an explicit base, merge target, or repository default branch
-- reviewing an explicit commit range or staged, unstaged, and untracked local work against `HEAD`
-- catching user-visible regressions in journeys, defaults, loading/error/permission/session behavior, and outputs while separating intended product changes
-- producing a durable report directory with every introduced production bug, evidence, and detection coverage
-- repairing and verifying all or selected findings from contextually recognized report-repair intent
+Review output lives under `tmp/reviews/YYYY-MM-DD-code-doctor-<id>/`. Repair decisions and verification records live separately under `tmp/reviews/<review-id>-work/`. Code Doctor compares the same final tree with the original baseline and the pre-repair snapshot. Each verification rechecks earlier resolutions against the current code. A blocker from an earlier round stays open until evidence shows it is resolved or an authorized exception applies.
 
-Key entry points:
+**Migration from Bugbot and Thermobot.** Install `code-doctor` for both workflows. Use the behavior or maintainability option above for the former standalone checks. Existing `bb-…` and `tb-…` directories remain readable in place. Give the report path when a finding ID could refer to multiple reviews. No migration of historical reports is required.
 
-- Detection, report persistence, and intent routing: [`skills/bugbot/SKILL.md`](./skills/bugbot/SKILL.md)
-- Invariant candidate lenses: [`skills/bugbot/references/invariant-lenses.md`](./skills/bugbot/references/invariant-lenses.md)
-- User-visible behavior, behavior graphs, and intentional changes: [`skills/bugbot/references/visible-behavior.md`](./skills/bugbot/references/visible-behavior.md)
-- Report directory template: [`skills/bugbot/references/report-template.md`](./skills/bugbot/references/report-template.md)
-- Report-scoped repair workflow: [`skills/bugbot/references/fix-workflow.md`](./skills/bugbot/references/fix-workflow.md)
-- Optional runtime metadata: [`skills/bugbot/agents/openai.yaml`](./skills/bugbot/agents/openai.yaml)
-
-### `thermobot`
-
-[`skills/thermobot/`](./skills/thermobot/) runs a two-phase structural quality gate in one skill and replaces the former `thermo-review`, `receiving-thermo-review`, `hack-review`, and `receiving-hack-review` skills, and takes over the review side of the former `reduce-reinvention` skill. Review resolves the requested scope (including branch-base resolution, review snapshot identity, and explicit notices for unreviewed branch commits or unstaged changes outside narrower scans), sweeps changed areas through a recursive candidate frontier and exhaustive caller/owner checks (marking any `Not covered` area as `Incomplete`), treats `>= 350` lines in maintained source as a trigger for cohesion, dependency, and ownership diagnosis, applies shortcut lenses (impossible-state fallbacks, masked root causes, parallel abstractions, hardcoded special cases, boundary bypasses, hidden temporal coupling, write-then-fix-up flows) that compare where an invariant is owned with where the change absorbs it, records bounded intentional exceptions separately from findings, checks new helpers and copied blocks for reinvention of what the repository, the standard library, or a declared dependency already provides (classifying the duplicate, testing whether divergence is justified, and choosing between adopt, adapt, extend, extract, or retire, with an optional diff-focused clone scan), and persists every distinct finding in a unique report directory: a README entry point with the findings index and gate recommendation, one file per finding, and separate coverage and file-inventory ledgers that a bundled checker keeps consistent, so large reviews stay navigable. The directory is review's only write.
-
-Fix checks the recorded snapshot for drift, reads only the report files the selected findings need, verifies each against current code and its current invariant owner, protects bounded intentional exceptions instead of removing necessary guards, pushes back on stale or incorrect claims with evidence, applies the smallest cohesive behavior-preserving repair without wrong-layer workarounds, verifies behavior parity with honest direct test-coverage reporting (including `0%`), and returns a disposition ledger that accounts for every finding against the unchanged report. A request to review and fix continues into repair once the report is persisted; review-only requests stop at the report, and a later message with clear intent to act on an identifiable Thermobot report (or a legacy `hack-review` report) starts the fix phase without a separate receiving skill. Fixes stay unstaged, and there is no automatic review-fix-review loop (only a bounded fresh-context delta re-scan recommendation for untested stateful or concurrency refactors). Fresh structural reviews require an explicit `$thermobot` or Thermobot request; implicit invocation exists solely to recognize follow-up intent to act on a Thermobot report during the fix phase and never auto-triggers fresh reviews on generic prompts.
-
-Install:
-
-```bash
-npx skills@latest add JUNERDD/skills --skill thermobot
-```
-
-Best for:
-
-- reviewing whether a change makes the implementation more tangled, oversized, or indirect
-- finding missed simplification, cohesive responsibility splits, canonical-ownership moves, and type-boundary opportunities
-- catching hack-like shortcuts that hide a broken invariant, duplicate an existing owner, or reach around a shared boundary
-- catching changes that rebuild an existing helper, business rule, or declared dependency, without forcing extraction where divergence is justified
-- producing a durable report directory with candidate coverage, line-count evidence, and residual blind spots that stays navigable on large reviews
-- resolving all or selected findings through verified, behavior-preserving fixes, evidence-backed waivers, or carry-forward decisions
-
-Key entry points:
-
-- Phase routing, review workflow, and structural standards: [`skills/thermobot/SKILL.md`](./skills/thermobot/SKILL.md)
-- Shortcut lenses and intentional exceptions: [`skills/thermobot/references/shortcut-lenses.md`](./skills/thermobot/references/shortcut-lenses.md)
-- Reuse lenses, divergence test, and remedies: [`skills/thermobot/references/reuse-lenses.md`](./skills/thermobot/references/reuse-lenses.md)
-- Diff-focused reinvention scan: [`skills/thermobot/scripts/reinvention_audit.py`](./skills/thermobot/scripts/reinvention_audit.py)
-- Report directory template: [`skills/thermobot/references/report-template.md`](./skills/thermobot/references/report-template.md)
-- Report-scoped fix workflow: [`skills/thermobot/references/fix-workflow.md`](./skills/thermobot/references/fix-workflow.md)
-- Report consistency checker: [`skills/thermobot/scripts/check_report.py`](./skills/thermobot/scripts/check_report.py)
-- Checker and scan regression tests: [`skills/thermobot/scripts/test_check_report.py`](./skills/thermobot/scripts/test_check_report.py), [`skills/thermobot/scripts/test_reinvention_audit.py`](./skills/thermobot/scripts/test_reinvention_audit.py)
-- Optional runtime metadata: [`skills/thermobot/agents/openai.yaml`](./skills/thermobot/agents/openai.yaml)
+- [Scope and report layout](./skills/code-doctor/references/scope.md) and [Git snapshot helper](./skills/code-doctor/scripts/review_snapshot.py)
+- [Correctness](./skills/code-doctor/references/correctness.md) with [observable behavior](./skills/code-doctor/references/visible-behavior.md) and [invariant checks](./skills/code-doctor/references/invariant-lenses.md)
+- [Maintainability](./skills/code-doctor/references/maintainability.md) with [ownership](./skills/code-doctor/references/shortcut-lenses.md) and [reuse checks](./skills/code-doctor/references/reuse-lenses.md)
+- [Repair decisions](./skills/code-doctor/references/decision.md) and [verification](./skills/code-doctor/references/verification.md)
+- [Report validator](./skills/code-doctor/scripts/check_report.py) and [decision and verification records](./skills/code-doctor/scripts/review_work.py)
 
 ### `artifact-template-soft-focus-color-haze`
 
@@ -690,6 +679,7 @@ When you add more skills later:
     │   ├── SKILL.md
     │   ├── agents/openai.yaml
     │   ├── references/
+    │   │   ├── aside-native-cdp.md
     │   │   ├── chrome-devtools-mcp.md
     │   │   ├── connection-recovery.md
     │   │   └── extension-takeover.md
@@ -702,29 +692,40 @@ When you add more skills later:
     │   ├── SKILL.md
     │   ├── folder-layout.md
     │   └── house-rules.md
-    ├── bugbot/
+    ├── code-doctor/
     │   ├── SKILL.md
-    │   ├── agents/
-    │   │   └── openai.yaml
-    │   └── references/
-    │       ├── fix-workflow.md
-    │       ├── invariant-lenses.md
-    │       ├── report-template.md
-    │       └── visible-behavior.md
-    ├── thermobot/
-    │   ├── SKILL.md
-    │   ├── agents/
-    │   │   └── openai.yaml
+    │   ├── agents/openai.yaml
     │   ├── references/
-    │   │   ├── fix-workflow.md
-    │   │   ├── report-template.md
+    │   │   ├── correctness-report.md
+    │   │   ├── correctness.md
+    │   │   ├── decision.md
+    │   │   ├── invariant-lenses.md
+    │   │   ├── maintainability-report.md
+    │   │   ├── maintainability.md
     │   │   ├── reuse-lenses.md
-    │   │   └── shortcut-lenses.md
+    │   │   ├── scope.md
+    │   │   ├── shortcut-lenses.md
+    │   │   ├── verification.md
+    │   │   └── visible-behavior.md
     │   └── scripts/
+    │       ├── check_correctness.py
+    │       ├── check_maintainability.py
     │       ├── check_report.py
     │       ├── reinvention_audit.py
+    │       ├── report_markdown.py
+    │       ├── report_source.py
+    │       ├── review_history.py
+    │       ├── review_paths.py
+    │       ├── review_snapshot.py
+    │       ├── review_verdict.py
+    │       ├── review_work.py
+    │       ├── test_check_correctness.py
+    │       ├── test_check_maintainability.py
     │       ├── test_check_report.py
-    │       └── test_reinvention_audit.py
+    │       ├── test_reinvention_audit.py
+    │       ├── test_review_paths.py
+    │       ├── test_review_snapshot.py
+    │       └── test_review_work.py
     ├── debug/
     │   ├── SKILL.md
     │   ├── agents/
@@ -771,6 +772,10 @@ When you add more skills later:
     │   └── scripts/
     │       └── list_agent_skills.py
     ├── github-context7-research/
+    │   ├── SKILL.md
+    │   └── agents/
+    │       └── openai.yaml
+    ├── how-why/
     │   ├── SKILL.md
     │   └── agents/
     │       └── openai.yaml

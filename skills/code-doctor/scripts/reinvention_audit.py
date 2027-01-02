@@ -22,6 +22,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Set, Tuple
 
+from review_paths import exclude_prefixes
+
 TEXT_EXTENSIONS = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".java", ".kt", ".kts", ".cs",
     ".rb", ".php", ".rs", ".swift", ".cpp", ".cc", ".c", ".h", ".hpp", ".m", ".mm",
@@ -79,11 +81,16 @@ def is_binary(path: Path) -> bool:
     return b"\0" in chunk
 
 
-def iter_files(root: Path, max_file_bytes: int, include_all_text: bool) -> Iterable[Path]:
+def iter_files(root: Path, max_file_bytes: int, include_all_text: bool, excluded: Set[Path]) -> Iterable[Path]:
     for current, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in DEFAULT_EXCLUDE_DIRS and not d.endswith(".egg-info")]
+        dirnames[:] = [
+            d for d in dirnames
+            if d not in DEFAULT_EXCLUDE_DIRS and not d.endswith(".egg-info") and Path(current) / d not in excluded
+        ]
         for filename in filenames:
             path = Path(current) / filename
+            if path in excluded or path.is_symlink():
+                continue
             try:
                 if path.stat().st_size > max_file_bytes:
                     continue
@@ -157,17 +164,15 @@ def extract_symbols(text: str, suffix: str) -> List[Dict[str, object]]:
 
 def normalize_focus(raw: str, root: Path) -> str:
     """Return a focus path in the same repository-relative POSIX form as ``rel``."""
-    path = Path(raw)
-    if path.is_absolute():
-        try:
-            return path.resolve().relative_to(root).as_posix()
-        except ValueError:
-            return path.as_posix()
-    return os.path.normpath(raw).replace(os.sep, "/")
+    path = Path(os.path.normpath(raw))
+    if path.is_relative_to(root):
+        return path.relative_to(root).as_posix()
+    return path.as_posix()
 
 
 def collect(root: Path, args: argparse.Namespace) -> Dict[str, object]:
-    files = list(iter_files(root, args.max_file_bytes, args.include_all_text))
+    excluded = {root / p for p in exclude_prefixes(args.exclude)}
+    files = list(iter_files(root, args.max_file_bytes, args.include_all_text, excluded))
     # Every file is indexed so focused files can match unchanged incumbents;
     # the focus set only filters what gets reported.
     focus: Set[str] = {normalize_focus(p, root) for p in args.focus}
@@ -388,6 +393,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("path", help="Repository or directory path to scan")
     parser.add_argument("--output", "-o", help="Write report to this path; defaults to stdout")
     parser.add_argument("--format", choices=["md", "json"], default="md", help="Output format")
+    parser.add_argument("--exclude", action="append", default=[], help="Skip a relative directory or file (repeatable)")
     parser.add_argument(
         "--focus",
         action="append",
@@ -421,7 +427,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.shingle_width < 2:
         print("[ERROR] --shingle-width must be >= 2", file=sys.stderr)
         return 2
-    report = collect(root, args)
+    try:
+        report = collect(root, args)
+    except ValueError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 2
     text = json.dumps(report, ensure_ascii=False, indent=2) + "\n" if args.format == "json" else render_markdown(report)
     if args.output:
         Path(args.output).write_text(text, encoding="utf-8")

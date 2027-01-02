@@ -1,6 +1,6 @@
 ---
 name: aside-devtools
-description: Manual DevTools supplement to the official aside-browser skill. Inspect Aside tabs through the Codex Browser extension or an Aside-connected Chrome DevTools MCP server and diagnose connection failures. Use only on explicit $aside-devtools invocation or its /aside-devtools slash-command equivalent.
+description: Manual DevTools supplement to the official aside-browser skill. Prefer native Aside CDP for memory leak investigations and local file imports in every host. For other deep debugging, Codex prefers the ChatGPT browser extension and other hosts use native Aside CDP. Invoke only with $aside-devtools or /aside-devtools.
 ---
 
 # Aside DevTools
@@ -23,32 +23,59 @@ when examples here become stale.
 ## Choose the channel
 
 Honor the user's target, channel restrictions and existing authorization.
-Start with the official guide's recommendation. Use the narrowest channel
-that can produce the requested evidence.
+If the only permitted channel is unavailable, explain the limitation without
+switching. Use the narrowest channel that can answer the question. Inspect
+available evidence before starting a new capture or reproducing the issue.
 
-| Need | Route |
-| --- | --- |
-| Page content, layout, screenshots or read-only page state, including on an existing tab | Official Aside workflow. Use direct inspection when you need to see the DOM or screenshot yourself, or delegation when allowed. |
-| Console, requests, CSS or runtime exceptions | Prefer the external Browser extension in Codex. In Antigravity, prefer an Aside-connected Chrome DevTools MCP server. |
-| Raw CDP events, event ordering or breakpoints | Use the extension when the target exposes the required commands and events. |
-| Performance traces, heap snapshots, CPU or network emulation, Lighthouse | Prefer the corresponding live MCP tools when available. |
-| Native toolbar, extension panel or connection recovery | Computer Use for controls page tools cannot reach. Leave remote-debugging consent to the user. |
+For ordinary page content, layout and screenshots, follow the official Aside
+workflow and skip extension discovery and MCP setup. Use direct inspection
+when you need to see the DOM or screenshot yourself, or delegate when allowed.
 
-Skip Browser runtime discovery and MCP setup when the official workflow
-suffices. A Playwright interface alone proves no raw CDP access. The extension
-can provide CDP evidence without MCP. A missing tool name alone does not
-establish a capability gap. Check the actual operation on the intended target.
+**Memory leak investigations and local file imports** — Prefer
+[native Aside CDP](references/aside-native-cdp.md) in every host, including
+Codex. Start in the Aside REPL without checking or claiming an extension tab.
+For a local replay with profiling, keep the file input and measurements in
+the same REPL session. If a required operation is unavailable, apply the
+host rules below to select a permitted fallback.
+
+For other deep debugging (requests, console, CSS rules, exceptions, raw events
+or breakpoints), identify the running harness first. A model name or installed
+extension alone cannot identify the harness.
+
+- **Codex** — Prefer the external ChatGPT browser extension. If the extension
+  is unavailable or lacks the required operation, use native Aside CDP where
+  supported and permitted.
+- **Other or unknown harnesses** — Prefer native Aside CDP, including in
+  Antigravity and Claude Code. The ChatGPT extension is Codex-only. Skip
+  extension discovery, tab claims, panel inspection and bridge recovery,
+  even as a fallback.
+
+**Chrome DevTools MCP supplements both routes.** Select an Aside-connected
+server directly for dedicated tools such as Lighthouse, performance traces,
+heap snapshots or CPU and network emulation. Check the exposed tools for the
+exact operation before connecting. A missing CDP command alone is no reason
+to request browser-wide remote debugging.
+
+Verify the required operation on the target. A Playwright interface alone
+does not establish raw CDP access. A request list cannot establish raw event
+order, and a logpoint does not pause execution. Reserve Computer Use for
+native controls that page tools cannot reach. Leave remote-debugging consent
+to the user.
 
 ## Connect and verify
 
 Read only the reference for the selected channel before connecting.
 
-- **Codex extension** — [Extension takeover](references/extension-takeover.md)
+- **ChatGPT browser extension (Codex only)** — [Extension takeover](references/extension-takeover.md)
   covers documented runtime discovery, matching the external extension to
   Aside, claiming the exact tab, checking CDP and capturing events. An
   explicit `[@Browser](plugin://browser@openai-bundled)` selects the separate
-  in-app browser. For evidence of an extension failure or a requested bridge
-  repair, read [Connection recovery](references/connection-recovery.md).
+  in-app browser. Read [Connection recovery](references/connection-recovery.md)
+  when the user requests extension diagnosis or repair, or when the extension
+  is required and fails.
+- **Native Aside CDP** — [Aside REPL debugging](references/aside-native-cdp.md)
+  covers target selection, `page.newCDPSession()`, event capture, restricted
+  commands and cleanup. Follow the live `aside guide repl` instructions.
 - **Chrome DevTools MCP** — [MCP setup and inspection](references/chrome-devtools-mcp.md)
   covers the read-only connection check, server identity, browser-wide
   visibility, consent, page selection, evidence collection and cleanup.
@@ -60,13 +87,9 @@ or contradictory evidence. Diagnose a failure before switching channels.
 Announce any permitted switch, release the old channel and verify the same
 target before attaching through the new one.
 
-If the preferred channel lacks a required CDP operation, check `aside guide repl`
-for native CDP support. Respect channel restrictions and permission denials.
-When authorized, use `const session = await page.newCDPSession()` on the verified
-Aside tab for debugging. Test the required operation and run
-`await session.detach()` in `finally` before releasing the tab. If CDP remains
-unavailable, continue with the DOM, screenshots or resource timings where
-useful and state which evidence remains unverified.
+Respect permission denials. If no permitted channel supports the required
+operation, continue with useful partial evidence such as DOM state, logs
+or resource timings. State which events or debugger actions remain unverified.
 
 ## Ownership and reporting
 

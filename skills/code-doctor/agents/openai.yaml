@@ -1,0 +1,4 @@
+interface:
+  display_name: "Code Doctor"
+  short_description: "Review behavior and structure, then verify scoped repairs"
+  default_prompt: "Use $code-doctor to check the current changes for regressions and structural risks. Report findings without editing the code."

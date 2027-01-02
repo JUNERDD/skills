@@ -2,7 +2,7 @@
 
 Reinvention is a structural finding when a change builds something the repository, a sibling package, the runtime's standard library, or an already declared dependency already provides. The harm is the same as any duplicated ownership: two implementations drift apart, fixes land in only one of them, and every reader must learn both. This reference deepens the `Parallel Wheel` lens in [shortcut-lenses.md](shortcut-lenses.md); apply it during the review sweep in [../SKILL.md](../SKILL.md) when the change adds a helper, utility, type, adapter, client, parser, formatter, validator, store, service, config schema, or copied block. Every hit is a candidate that still needs the structural evidence the review requires.
 
-Finding reusable assets before anything is built belongs to planning, such as the `plan-mode` research step. Thermobot judges what a change actually added.
+Finding reusable assets before anything is built belongs to planning, such as the `plan-mode` research step. The maintainability lens judges what a change actually added.
 
 ## Find The Incumbent
 
@@ -11,7 +11,7 @@ Finding reusable assets before anything is built belongs to planning, such as th
 - For a broad change, use the bundled scan as an extra candidate generator. It indexes the whole repository but reports only duplicates and copy or fork comments that touch the focused files:
 
   ```bash
-  python3 <this skill's folder>/scripts/reinvention_audit.py <repo-root> --focus <changed-path> [--focus <changed-path> ...] --format json
+  python3 -B "$S/reinvention_audit.py" "$repo" --focus <changed-path> [--exclude <restricted-path> ...] --format json
   ```
 
   Let it print to stdout; review writes nothing but its report directory. Treat its exact copies, near clones, shared symbol names, and copy or fork comments as leads, and list any `focus_not_scanned` path you still need to trace by hand.
@@ -31,7 +31,7 @@ Name the class on the finding card, because it decides the remedy and the drift 
 
 Looking alike is a clue, never proof. Before filing, establish that both copies encode the same domain knowledge and change for the same reasons: the same requirement source or owner, the same invariants, and a history of changing together (`git log` on both paths helps). Duplication is cheaper than an abstraction that must grow flags and parameters for every caller.
 
-The divergence is justified when the domains or owners are likely to evolve separately, the change cadences differ, or a shared unit would need caller-specific switches to serve both. Record a justified divergence as a `Reviewed - no issue` row in `coverage.md` whose evidence names the domain, owner, or cadence difference. Never justify it by appearance alone or by a comment the diff itself added.
+The divergence is justified when the domains or owners are likely to evolve separately, the change cadences differ, or a shared unit would need caller-specific switches to serve both. Record a justified divergence as a `Reviewed - no issue` row in `coverage.md` whose evidence names the domain, owner, or cadence difference, corroborated per `Evidence And Exclusion Bar` #2 in [../SKILL.md](../SKILL.md#evidence-and-exclusion-bar).
 
 ## Severity
 

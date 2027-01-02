@@ -1,4 +1,4 @@
-"""Regression tests for check_report.py. Run with `python3 -B -m unittest` from this folder."""
+"""Lens-level regression tests for check_maintainability.py."""
 
 import io
 import shutil
@@ -9,7 +9,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import check_report  # noqa: E402
+import check_maintainability  # noqa: E402
+import report_markdown  # noqa: E402
 
 
 def make_card(fid, severity, heading=None, extra_body=None):
@@ -61,9 +62,11 @@ def write_report(
     must_review=None,
     extra_readme="",
     ledger_links=None,
+    repo="/repo",
+    baseline="HEAD",
 ):
     """Write a complete valid report directory; findings maps IDs such as F1 to severities."""
-    counts = " | ".join("{} {}".format(s, sum(v == s for v in findings.values())) for s in check_report.SEVERITIES)
+    counts = " | ".join("{} {}".format(s, sum(v == s for v in findings.values())) for s in check_maintainability.SEVERITIES)
     if findings:
         index_rows = "\n".join(
             "| [`{0}`](findings/{0}.md) | `{1}` | `src/a.js` | `risk` | `high` |".format(fid, sev)
@@ -96,13 +99,13 @@ def write_report(
             "- Report ID: `{}`".format(report_id),
             "- Review date: `2026-11-20`",
             "- Report directory: `tmp/reviews/2026-11-20-thermobot-report-a1b2c3d4`",
-            "- Repository root: `/repo`",
+            f"- Repository root: `{repo}`",
             "- Artifact status: `Fixed review input; do not rewrite during repair`",
             "",
             "## Scope",
             "",
             "- Scope reviewed: `{}`".format(scope_reviewed),
-            "- Baseline: `HEAD`",
+            f"- Baseline: `{baseline}`",
             "- Reviewed HEAD: `{}`".format(reviewed_head),
             "- Input fingerprint: `{}`".format(input_fingerprint),
             "- Snapshot consistency: `{}`".format(snapshot_consistency),
@@ -186,7 +189,7 @@ def write_report(
     )
 
 
-class CheckReportTest(unittest.TestCase):
+class CheckMaintainabilityTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
 
@@ -198,7 +201,7 @@ class CheckReportTest(unittest.TestCase):
         self.root.mkdir()
 
     def problems(self):
-        return check_report.check(self.root)[0]
+        return check_maintainability.check(self.root)[0]
 
     # --- Existing core regression cases (preserved and strengthened) ---
 
@@ -207,7 +210,7 @@ class CheckReportTest(unittest.TestCase):
         self.assertEqual(self.problems(), [])
         buf = io.StringIO()
         with redirect_stdout(buf):
-            code = check_report.main(["check_report.py", str(self.root)])
+            code = check_maintainability.main(["check_maintainability.py", str(self.root)])
         self.assertEqual(code, 0)
         self.assertIn("OK: 2 findings, 2 coverage rows.", buf.getvalue())
 
@@ -268,7 +271,7 @@ class CheckReportTest(unittest.TestCase):
     def test_non_report_path_exits_2(self):
         buf = io.StringIO()
         with redirect_stdout(buf):
-            code = check_report.main(["check_report.py", str(self.root)])
+            code = check_maintainability.main(["check_maintainability.py", str(self.root)])
         self.assertEqual(code, 2)
 
     # --- P0: field() backtick hijack, Completion word-boundary, bold keys ---
@@ -280,10 +283,10 @@ class CheckReportTest(unittest.TestCase):
             "- Notes: Incomplete - skipped `CompleteOrderService`\n"
             "- Bad: `CompleteOrderService`\n"
         )
-        self.assertEqual(check_report.field(text, "Report type"), "thermobot")
-        self.assertEqual(check_report.field(text, "Completion"), "Incomplete - uncovered packages/auth")
-        self.assertEqual(check_report.field(text, "Notes"), "Incomplete - skipped CompleteOrderService")
-        self.assertEqual(check_report.field(text, "Bad"), "CompleteOrderService")
+        self.assertEqual(report_markdown.field(text, "Report type"), "thermobot")
+        self.assertEqual(report_markdown.field(text, "Completion"), "Incomplete - uncovered packages/auth")
+        self.assertEqual(report_markdown.field(text, "Notes"), "Incomplete - skipped CompleteOrderService")
+        self.assertEqual(report_markdown.field(text, "Bad"), "CompleteOrderService")
 
     def test_completion_backtick_hijack_and_prefix_collision_caught(self):
         # Backticked CompleteOrderService in Incomplete completion must stay Incomplete.
@@ -330,8 +333,8 @@ class CheckReportTest(unittest.TestCase):
         self.assertIn("has no recognized status", "\n".join(self.problems()))
 
     def test_split_table_line_preserves_empty_trailing_cells_and_escaped_pipes(self):
-        self.assertEqual(check_report.split_table_line("| a | b\\|c | d ||"), ["a", "b|c", "d", ""])
-        self.assertEqual(check_report.split_table_line("| a | b | c | d | |"), ["a", "b", "c", "d", ""])
+        self.assertEqual(report_markdown.split_table_line("| a | b\\|c | d ||"), ["a", "b|c", "d", ""])
+        self.assertEqual(report_markdown.split_table_line("| a | b | c | d | |"), ["a", "b", "c", "d", ""])
 
     def test_reordered_ledger_columns_resolve_by_header_name(self):
         write_report(self.root, {"F1": "Major"}, "Changes requested")
@@ -1001,6 +1004,36 @@ class CheckReportTest(unittest.TestCase):
             self.reset_root()
             write_report(self.root, findings, "Block", must_review=bad_val)
             self.assertIn(expected_msg, "\n".join(self.problems()), bad_val)
+
+    def test_optional_subsumption_clusters_and_fingerprint_formats(self):
+        clusters = (
+            "## Remedy / Subsumption Clusters\n\n"
+            "| Cluster | Findings | Root mechanism | Subtractive / root-cause remedy |\n"
+            "| --- | --- | --- | --- |\n"
+            "| `C1` | `F1, B1` | `speculative handle table` | `Revert transient resource table` |\n"
+        )
+        write_report(
+            self.root,
+            {"F1": "Major"},
+            "Changes requested",
+            input_fingerprint="sha256-6f753454a7c3408a59e2f4bed2fb2fc74458ebc3f6317ba076e026093d25c8c2",
+            extra_readme=clusters,
+        )
+        self.assertEqual(self.problems(), [])
+
+        # Dangling F9 in cluster table and sha256-... placeholder caught.
+        self.reset_root()
+        bad_clusters = clusters.replace("F1, B1", "F1, F9, B1")
+        write_report(
+            self.root,
+            {"F1": "Major"},
+            "Changes requested",
+            input_fingerprint="sha256-...",
+            extra_readme=bad_clusters,
+        )
+        text = "\n".join(self.problems())
+        self.assertIn("Remedy / Subsumption Clusters references F9, which is not indexed", text)
+        self.assertIn("Input fingerprint is missing or an unfilled placeholder", text)
 
 
 if __name__ == "__main__":

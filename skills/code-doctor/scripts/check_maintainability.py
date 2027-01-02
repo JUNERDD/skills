@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that a Thermobot report directory is internally consistent.
 
-Usage: python3 check_report.py <report-dir>
+Usage: python3 check_maintainability.py <report-dir>
 
 Confirms that the README contract, findings index, finding cards, severity
 counts, recommendation, and ledgers agree with one another. It cannot judge
@@ -14,6 +14,25 @@ import re
 import sys
 from pathlib import Path
 
+from report_markdown import (
+    CLUSTER_COLUMN_SPECS,
+    COMPLETION_RE,
+    COV_NOT_COVERED_RE,
+    MD_LINK_RE,
+    card_field_has_content,
+    card_label_re,
+    field,
+    find_placeholder_matches,
+    iter_ledger_rows,
+    normalize_link_target,
+    parse_must_review_entries,
+    parse_tables,
+    plain,
+    resolve_columns,
+    strip_fenced_blocks,
+)
+from report_source import ID_SUFFIX, MODES, REVIEW_ID, Inspection, ReportPages, review_mode
+
 SEVERITIES = ("Blocker", "Major", "Minor", "Question")
 FILE_CLASSES = frozenset(("source", "test", "config", "docs", "generated", "vendored"))
 REQUIRED_README_SECTIONS = ("Report Contract", "Scope", "Review Snapshot", "Findings Index", "Ledgers")
@@ -21,10 +40,7 @@ SNAPSHOT_FIELDS = ("Reviewed HEAD", "Input fingerprint", "Snapshot consistency")
 COMMON_CARD_FIELDS = ("Surface", "Look here first", "Confidence", "Impact", "Structural failure", "Evidence")
 ALL_CARD_LABELS = COMMON_CARD_FIELDS + ("Simpler path", "Needed context")
 
-FENCE_OPEN = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
-SEPARATOR = re.compile(r"^\|(\s*:?-+:?\s*\|)+$")
-REPORT_ID_RE = re.compile(r"^tb-\d{8}-[a-z0-9]{4,}$")
-COMPLETION_RE = re.compile(r"^(Complete|Incomplete)(?:\b|$)")
+REPORT_ID_RE = re.compile("tb" + ID_SUFFIX)
 COUNTS_RE = re.compile(r"^Blocker\s*(\d+)\s*\|\s*Major\s*(\d+)\s*\|\s*Minor\s*(\d+)\s*\|\s*Question\s*(\d+)$")
 CARD_HEADING_RE = re.compile(r"^#\s+(F\d+)\s+(?:`(\w+)`|\[(\w+)\]|(\w+))(?:\s|$|[-\u2013\u2014:])")
 
@@ -33,7 +49,6 @@ COV_MERGED_RE = re.compile(r"^(?i:Merged into)\s+(F\d+)$")
 COV_REVIEWED_RE = re.compile(r"^Reviewed\s*[-\u2013\u2014]\s*no issue$", re.IGNORECASE)
 COV_INTENTIONAL_RE = re.compile(r"^Intentional exception$", re.IGNORECASE)
 COV_NOT_RELEVANT_RE = re.compile(r"^Not review-relevant$", re.IGNORECASE)
-COV_NOT_COVERED_RE = re.compile(r"^Not covered$", re.IGNORECASE)
 COV_SOURCE_REF_RE = re.compile(r"(?i:discovered from)\s+(F\d+(?:\s*,\s*F\d+)*)\b")
 
 THRESHOLD_RE = re.compile(r"^(under 350|crossed 350|already over 350|excluded)$", re.IGNORECASE)
@@ -49,7 +64,6 @@ TEMPLATE_ANGLE_TOKEN_RE = re.compile(
     r"(?<![A-Za-z0-9_])<(?:random-id|report-dir|skill-folder|sha|hash|digest|commit-sha"
     r"|reason|blocker(?:\s+and\s+next\s+step)?|diagnosis|decision)>"
 )
-MD_LINK_RE = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(([^)]+)\)")
 _UPPER_HEAD_RE = r"(?:(?i:and|or)\s+)?F\d+(?:(?:\s*(?:/|&|(?i:\band\b|\bor\b))\s*|\s+)[Ff]\d+)*"
 _ANY_HEAD_RE = r"(?:(?i:and|or)\s+)?[Ff]\d+(?:(?:\s*(?:/|&|(?i:\band\b|\bor\b))\s*|\s+)[Ff]\d+)*"
 _NEXT_DESC_DELIM_RE = r"(?:\s+[-\u2013\u2014]+(?:\s|$)|\u2014(?!\s*[Ff]\d+\b)|\s*[:(])"
@@ -72,6 +86,7 @@ MUST_REVIEW_NEXT_ENTRY_RE = re.compile(
 README_PLACEHOLDER_PATTERNS = (
     re.compile(r"(?<![A-Za-z0-9_])<(?:random-id|report-dir|skill-folder|sha|hash|digest|commit-sha)>"),
     re.compile(r"tb-YYYYMMDD-<[^>]+>", re.IGNORECASE),
+    re.compile(r"\bsha256-\.\.\.", re.IGNORECASE),
     re.compile(
         r"\[(?:absolute(?:\s+or\s+repository-relative)?\s+path\]"
         r"|Blocker,\s*Major,\s*Minor,\s*or\s*Question\]"
@@ -79,7 +94,7 @@ README_PLACEHOLDER_PATTERNS = (
         r"|HEAD\s*\|\s*(?:merge-base|commit SHA)"
         r"|None\s*\|\s*settled intent|None found\s*\||None\s*\|\s*inferred scope"
         r"|one sentence|top 1-3 F#|high\s*(?:\||,)\s*medium|short phrase,"
-        r"|If no findings exist,|candidate count by status\]"
+        r"|If no findings exist,|Include when two or more findings|candidate count by status\]"
         r"|file count;\s*files (?:over|>=) 350 lines\]"
         r"|read-only command|working tree\s*\||one-line risk)",
         re.IGNORECASE,
@@ -136,295 +151,21 @@ FILES_COLUMN_SPECS = (
 )
 
 
-def _card_label_re(labels_pattern, capture_rest=False):
-    tail = r"(?:\s+(.*)|\s*)$" if capture_rest else r"(?:\s|$)"
-    return re.compile(
-        r"^\s*(?:(?:#{2,6}\s+)(?:\*\*)?(?:" + labels_pattern + r")(?:\*\*)?:?"
-        r"|(?:[-*]\s+)?(?:\*\*)?(?:" + labels_pattern + r")(?:\*\*)?:(?:\*\*)?)" + tail,
-        re.IGNORECASE,
-    )
+FINGERPRINT_VALID_RE = re.compile(
+    r"^(?:n/a\b)|(?:(?i:sha-?256)[:\-\s]+[0-9a-f]{8,64}|\b[0-9a-f]{40,64}\b|\b[0-9a-f]{7,64}\b.*?\b[0-9a-f]{7,64}\b)",
+    re.IGNORECASE,
+)
 
 
-ANY_CARD_LABEL_RE = _card_label_re("|".join(re.escape(lbl) for lbl in ALL_CARD_LABELS))
-
-
-def plain(text):
-    """Strip Markdown links, backticks, and emphasis so cells compare as plain tokens."""
-    text = MD_LINK_RE.sub(r"\1", text)
-    return text.replace("`", "").replace("*", "").strip()
-
-
-def iter_fence_lines(text):
-    """Yield `(line, in_fence)` for each line, skipping fence delimiter lines themselves."""
-    fence_char, fence_len = None, 0
-    for line in text.splitlines():
-        if fence_char is None:
-            match = FENCE_OPEN.match(line)
-            if match and not (match.group(1)[0] == "`" and "`" in match.group(2)):
-                fence_char, fence_len = match.group(1)[0], len(match.group(1))
-                continue
-            yield line, False
-        elif re.match(r"^\s*" + re.escape(fence_char) + "{" + str(fence_len) + r",}\s*$", line):
-            fence_char, fence_len = None, 0
-        else:
-            yield line, True
-
-
-def strip_fenced_blocks(text):
-    """Remove fenced code blocks (backtick or tilde) from Markdown text."""
-    if "```" not in text and "~~~" not in text:
-        return text
-    return "\n".join(line for line, in_fence in iter_fence_lines(text) if not in_fence)
-
-
-def extract_section(clean_text, section_name):
-    """Return lines belonging to a `## <section_name>` section up to the next level 1-2 heading."""
-    target, out, in_section = section_name.strip().lower(), [], False
-    for line in clean_text.splitlines():
-        heading = re.match(r"^(#{1,2})\s+(.+?)\s*$", line)
-        if heading:
-            if in_section:
-                break
-            if len(heading.group(1)) == 2 and heading.group(2).rstrip("#").strip().lower() == target:
-                in_section = True
-            continue
-        if in_section:
-            out.append(line)
-    return "\n".join(out)
-
-
-def split_table_line(line):
-    """Split a Markdown pipe row while preserving empty trailing cells and escaped pipes."""
-    s = line.strip().replace("\\|", "\0")
-    if s.startswith("|"):
-        s = s[1:]
-    if s.endswith("|"):
-        s = s[:-1]
-    return [cell.replace("\0", "|").strip() for cell in s.split("|")]
-
-
-def parse_tables(text, section=None):
-    """Return [(headers, raw_rows), ...] for Markdown tables, ignoring fenced code blocks."""
-    clean = strip_fenced_blocks(text)
-    body = extract_section(clean, section) if section is not None else clean
-    tables, lines, i = [], body.splitlines(), 0
-    while i < len(lines):
-        line = lines[i].strip()
-        if line.startswith("|") and i + 1 < len(lines) and SEPARATOR.match(lines[i + 1].strip()):
-            headers = [plain(c) for c in split_table_line(line)]
-            rows = []
-            i += 2
-            while i < len(lines):
-                row_line = lines[i].strip()
-                if not row_line.startswith("|") or SEPARATOR.match(row_line):
-                    break
-                rows.append(split_table_line(row_line))
-                i += 1
-            tables.append((headers, rows))
-        else:
-            i += 1
-    return tables
-
-
-def table_rows(text, section=None):
-    """Return the body rows of Markdown tables in text (optionally scoped to a `##` section)."""
-    return [[plain(cell) for cell in row] for _, rows in parse_tables(text, section=section) for row in rows]
-
-
-def field(text, name):
-    """Return the value of a `- Name: value` bullet outside fenced blocks, without mid-line hijack."""
-    clean = strip_fenced_blocks(text)
-    pattern = r"^\s*-\s*(?:\*\*)?" + re.escape(name) + r"(?:\*\*)?:(?:\*\*)?\s*(.+)$"
-    match = re.search(pattern, clean, re.MULTILINE)
-    if not match:
-        return ""
-    val = match.group(1).strip()
-    whole_ticked = re.fullmatch(r"`([^`]+)`", val)
-    return whole_ticked.group(1).strip() if whole_ticked else plain(val)
-
-
-def normalize_link_target(target):
-    cleaned = target.strip().split("#", 1)[0].strip()
-    return cleaned[2:] if cleaned.startswith("./") else cleaned
-
-
-def resolve_columns(headers, specs):
-    """Resolve logical column indices from header names, falling back to positional indices."""
-    lowered = [h.lower() for h in headers]
-    resolved, used = {}, set()
-    for name, keywords, _ in specs:
-        idx = next((i for i, h in enumerate(lowered) if i not in used and any(kw in h for kw in keywords)), None)
-        if idx is not None:
-            resolved[name] = idx
-            used.add(idx)
-    for name, _, default_idx in specs:
-        if name not in resolved:
-            idx = default_idx if default_idx not in used else next((i for i in range(len(headers)) if i not in used), default_idx)
-            resolved[name] = idx
-            used.add(idx)
-    return resolved
+ANY_CARD_LABEL_RE = card_label_re("|".join(re.escape(lbl) for lbl in ALL_CARD_LABELS))
 
 
 def is_placeholder_value(val):
     if not val or re.fullmatch(r"\[[^\[\]]+\]", val) or TEMPLATE_ANGLE_TOKEN_RE.search(val):
         return True
+    if re.fullmatch(r"sha256-\.\.\.?", val, re.IGNORECASE):
+        return True
     return val.lower() in ("tbd", "todo", "xxx")
-
-
-def _closes_angle_group(value, start):
-    """Return True if `<` at `start` starts a balanced generic/tag closed by `>` before an entry boundary."""
-    n = len(value)
-    if start + 1 >= n or not re.match(r"[A-Za-z_$\[({]", value[start + 1]):
-        return False
-    angle, paren, bracket, brace = 1, 0, 0, 0
-    for j in range(start + 1, n):
-        ch = value[j]
-        if ch == "(":
-            paren += 1
-        elif ch == ")":
-            paren -= 1
-        elif ch == "[":
-            bracket += 1
-        elif ch == "]":
-            bracket -= 1
-        elif ch == "{":
-            brace += 1
-        elif ch == "}":
-            brace -= 1
-        if paren < 0 or bracket < 0 or brace < 0:
-            return False
-
-        if paren == 0 and bracket == 0 and brace == 0:
-            if ch == ";" or ch == "\u2014":
-                return False
-            if ch == "," and MUST_REVIEW_NEXT_ENTRY_RE.match(value[j + 1 :]):
-                return False
-            if ch in ("-", "\u2013") and value[j - 1].isspace():
-                k = j
-                while k < n and value[k] in ("-", "\u2013", "\u2014"):
-                    k += 1
-                if k == n or value[k].isspace():
-                    return False
-
-        if ch == "<" and j + 1 < n and re.match(r"[A-Za-z_$\[({]", value[j + 1]):
-            angle += 1
-        elif ch == ">" and value[j - 1] not in ("=", "-") and not (j + 1 < n and value[j + 1] == "="):
-            angle -= 1
-            if angle == 0:
-                return paren == 0 and bracket == 0 and brace == 0
-    return False
-
-
-def parse_must_review_entries(value):
-    """Split a Must-review now value into `(entry, head_tokens)` pairs, preserving nested/prose commas."""
-    entries, buf = [], []
-    paren = angle = bracket = brace = 0
-    in_desc = False
-    n = len(value)
-    for i, ch in enumerate(value):
-        if ch == "(":
-            paren += 1
-        elif ch == ")":
-            paren = max(0, paren - 1)
-        elif ch == "[":
-            bracket += 1
-        elif ch == "]":
-            bracket = max(0, bracket - 1)
-        elif ch == "{":
-            brace += 1
-        elif ch == "}":
-            brace = max(0, brace - 1)
-        elif ch == "<" and _closes_angle_group(value, i):
-            angle += 1
-        elif ch == ">" and angle > 0 and not (i > 0 and value[i - 1] in ("=", "-")) and not (i + 1 < n and value[i + 1] == "="):
-            angle -= 1
-
-        top_level = paren == 0 and angle == 0 and bracket == 0 and brace == 0
-        if top_level and ch == ";":
-            chunk = "".join(buf).strip()
-            if chunk:
-                entries.append(chunk)
-            buf, in_desc = [], False
-            continue
-        if top_level and ch == "," and (not in_desc or MUST_REVIEW_NEXT_ENTRY_RE.match(value[i + 1 :])):
-            chunk = "".join(buf).strip()
-            if chunk:
-                entries.append(chunk)
-            buf, in_desc = [], False
-            continue
-        if top_level and (
-            ch == ":"
-            or (ch in ("-", "\u2013", "\u2014") and i > 0 and value[i - 1].isspace())
-            or (ch == "\u2014" and not re.match(r"\s*[Ff]\d+\b", value[i + 1 :]))
-        ):
-            in_desc = True
-        buf.append(ch)
-    tail = "".join(buf).strip()
-    if tail:
-        entries.append(tail)
-
-    parsed = []
-    for raw_entry in entries:
-        cleaned = re.sub(r"^(?:and|or)\s+", "", raw_entry, flags=re.IGNORECASE).strip()
-        head = re.split(_NEXT_DESC_DELIM_RE, cleaned, maxsplit=1)[0].strip()
-        tokens = [t for t in re.split(r"(?:\s*(?:/|&|\band\b|\bor\b)\s*|\s+)", head, flags=re.IGNORECASE) if t]
-        parsed.append((cleaned, tokens))
-    return parsed
-
-
-def find_placeholder_matches(clean_text, patterns):
-    found = []
-    for pattern in patterns:
-        for match in pattern.finditer(clean_text):
-            if match.group(0) not in found:
-                found.append(match.group(0))
-    return found
-
-
-def ledger_parts(report, name):
-    """A ledger is `<name>.md`, or `<name>/*.md` when it was split by area."""
-    parts = [report / (name + ".md")] if (report / (name + ".md")).is_file() else []
-    if (report / name).is_dir():
-        parts += sorted((report / name).glob("*.md"))
-    return parts
-
-
-def iter_ledger_rows(report, ledger_name, specs, label, problems, placeholder_patterns=()):
-    """Yield `(rel_path, row_dict)` across a ledger's file(s), reporting missing/empty/malformed tables."""
-    parts = ledger_parts(report, ledger_name)
-    if not parts:
-        problems.append("{0}.md (or {0}/*.md) is missing.".format(ledger_name))
-        return
-    min_headers = len(specs)
-    for path in parts:
-        name = path.relative_to(report).as_posix()
-        raw_text = path.read_text(encoding="utf-8")
-        clean_text = strip_fenced_blocks(raw_text)
-        for token in find_placeholder_matches(clean_text, placeholder_patterns):
-            problems.append("{}: contains unfilled template placeholder `{}`.".format(name, token))
-        file_rows = 0
-        for headers, raw_rows in parse_tables(clean_text):
-            if len(headers) < min_headers:
-                problems.append("{}: table must have at least {} columns.".format(name, min_headers))
-                continue
-            cols = resolve_columns(headers, specs)
-            min_cols = max(cols.values()) + 1
-            for raw_cells in raw_rows:
-                file_rows += 1
-                cells = [plain(c) for c in raw_cells]
-                if len(cells) < min_cols:
-                    problems.append("{}: row `{}` has fewer than {} columns.".format(name, cells[0] if cells else "", min_cols))
-                    continue
-                if len(cells) > len(headers):
-                    problems.append(
-                        "{}: row `{}` has {} columns, expected {} (escape literal `|` as `\\|`).".format(
-                            name, cells[0] if cells else "", len(cells), len(headers)
-                        )
-                    )
-                    continue
-                yield name, {key: cells[idx] for key, idx in cols.items()}
-        if file_rows == 0:
-            problems.append("{}: {} has no rows.".format(name, label))
 
 
 def expected_recommendation(severities, incomplete):
@@ -437,31 +178,6 @@ def expected_recommendation(severities, incomplete):
     if "Minor" in severities:
         return "Pass with caveat"
     return "Pass"
-
-
-def card_field_has_content(raw_card, label):
-    """Return True if a finding card defines `label` with non-empty content."""
-    label_re = _card_label_re(re.escape(label), capture_rest=True)
-    collecting = False
-    for line, in_fence in iter_fence_lines(raw_card):
-        if in_fence:
-            if collecting and line.strip():
-                return True
-            continue
-        if collecting:
-            if re.match(r"^\s*#{1,6}\s+", line) or ANY_CARD_LABEL_RE.match(line):
-                return False
-            stripped = re.sub(r"^\s*[-*]\s*", "", line).strip()
-            if stripped and stripped != "``":
-                return True
-            continue
-        match = label_re.match(line)
-        if match:
-            inline = (match.group(1) or "").strip()
-            if inline and inline != "``":
-                return True
-            collecting = True
-    return False
 
 
 def check_readme(report, readme_clean, problems):
@@ -493,16 +209,27 @@ def check_readme(report, readme_clean, problems):
         if is_placeholder_value(field(readme_clean, snap_field)):
             problems.append("README.md: {} is missing or an unfilled placeholder.".format(snap_field))
 
+    fingerprint_val = field(readme_clean, "Input fingerprint")
+    if not is_placeholder_value(fingerprint_val) and not FINGERPRINT_VALID_RE.search(fingerprint_val):
+        problems.append(
+            "README.md: Input fingerprint `{}` must include a SHA-256 hex digest (`sha256-<hex>`) or `N/A for pasted code`.".format(
+                fingerprint_val
+            )
+        )
+
     scope_reviewed = field(readme_clean, "Scope reviewed")
-    if re.match(r"^post-fix delta\b", scope_reviewed, re.IGNORECASE):
+    mode = review_mode(scope_reviewed)
+    if mode not in MODES:
+        problems.append(f"README.md: Unrecognized Scope reviewed `{scope_reviewed}`.")
+    if mode == "repair delta":
         parent_report = field(readme_clean, "Parent report")
-        if not REPORT_ID_RE.fullmatch(parent_report):
+        if not REVIEW_ID.fullmatch(parent_report):
             problems.append(
-                "README.md: Parent report `{}` is required for post-fix delta reports and must match `tb-YYYYMMDD-<random-id>`.".format(
+                "README.md: Parent report `{}` is required for post-fix delta reports and must match `tb-YYYYMMDD-<random-id>` or a valid cd/bb or bb+tb parent.".format(
                     parent_report
                 )
             )
-        if is_placeholder_value(field(readme_clean, "Inherited settlements")):
+        if is_placeholder_value(field(readme_clean, "Inherited settlements", prose=True)):
             problems.append(
                 "README.md: Inherited settlements is required for post-fix delta reports and cannot be empty or a placeholder."
             )
@@ -552,11 +279,37 @@ def check_readme(report, readme_clean, problems):
                 )
             )
 
+    if "remedy / subsumption clusters" in headings:
+        for headers, raw_rows in parse_tables(readme_clean, section="Remedy / Subsumption Clusters"):
+            if len(headers) < 2:
+                problems.append("README.md: Remedy / Subsumption Clusters table must have at least 2 columns.")
+                continue
+            cols = resolve_columns(headers, CLUSTER_COLUMN_SPECS)
+            f_idx = cols["findings"]
+            for raw_cells in raw_rows:
+                cells = [plain(c) for c in raw_cells]
+                if len(cells) <= f_idx:
+                    continue
+                findings_cell = cells[f_idx]
+                for lower_hit in re.finditer(r"\bf\d+\b", findings_cell):
+                    problems.append(
+                        "README.md: Remedy / Subsumption Clusters has lowercase finding ID `{}` (use `{}`).".format(
+                            lower_hit.group(0), lower_hit.group(0).upper()
+                        )
+                    )
+                for f_hit in re.finditer(r"\bF\d+\b", findings_cell):
+                    if f_hit.group(0) not in index:
+                        problems.append(
+                            "README.md: Remedy / Subsumption Clusters references {}, which is not indexed.".format(
+                                f_hit.group(0)
+                            )
+                        )
+
     must_review = field(readme_clean, "Must-review now")
     if is_placeholder_value(must_review):
         problems.append("README.md: Must-review now is missing or an unfilled placeholder.")
     elif not re.fullmatch(r"none(?:\s*\([^)]*\))?\.?", must_review, re.IGNORECASE):
-        parsed_entries = parse_must_review_entries(must_review)
+        parsed_entries = parse_must_review_entries(must_review, MUST_REVIEW_NEXT_ENTRY_RE, _NEXT_DESC_DELIM_RE, "F")
         if not parsed_entries:
             problems.append("README.md: Must-review now must list finding IDs or `None`.")
         for entry, tokens in parsed_entries:
@@ -600,25 +353,22 @@ def check_readme(report, readme_clean, problems):
 
     readme_links = {normalize_link_target(m.group(2)) for m in MD_LINK_RE.finditer(readme_clean)}
     for ledger_name in ("coverage", "files"):
-        ledger_dir = report / ledger_name
-        if ledger_dir.is_dir():
-            for part in sorted(ledger_dir.glob("*.md")):
-                rel = part.relative_to(report).as_posix()
-                if rel not in readme_links:
-                    problems.append("README.md: split ledger `{}` is not linked from README.md.".format(rel))
+        for part in report.files(ledger_name):
+            rel = part.relative_to(report.root).as_posix()
+            if rel not in readme_links:
+                problems.append(f"README.md: split ledger `{rel}` is not linked from README.md.")
 
     for token in find_placeholder_matches(readme_clean, README_PLACEHOLDER_PATTERNS):
         problems.append("README.md: contains unfilled template placeholder `{}`.".format(token))
 
-    return index, incomplete
+    return index, incomplete, mode
 
 
 def check_cards(report, index, problems):
     """Validate findings/F<n>.md cards against the README index and card contract."""
     cards = {}
-    findings_dir = report / "findings"
-    for path in sorted(findings_dir.glob("*.md")) if findings_dir.is_dir() else []:
-        raw_card = path.read_text(encoding="utf-8")
+    for path in report.files("findings"):
+        raw_card = report.text(path)
         clean_card = strip_fenced_blocks(raw_card)
         heading = next((line.strip() for line in clean_card.splitlines() if line.lstrip().startswith("# ")), "")
         match = CARD_HEADING_RE.match(heading)
@@ -638,7 +388,7 @@ def check_cards(report, index, problems):
             required.append("Simpler path")
 
         for label in required:
-            if not card_field_has_content(raw_card, label):
+            if not card_field_has_content(raw_card, label, ANY_CARD_LABEL_RE):
                 problems.append("findings/{}: missing or empty `{}` section.".format(path.name, label))
         for token in find_placeholder_matches(clean_card, CARD_PLACEHOLDER_PATTERNS):
             problems.append("findings/{}: contains unfilled template placeholder `{}`.".format(path.name, token))
@@ -656,7 +406,7 @@ def check_cards(report, index, problems):
 def check_coverage(report, index, incomplete, problems):
     """Validate coverage.md / coverage/*.md rows and reverse finding coverage."""
     coverage_rows, covered_findings = 0, set()
-    has_parts = bool(ledger_parts(report, "coverage"))
+    has_parts = bool(report.ledger_parts("coverage"))
 
     for name, row in iter_ledger_rows(
         report, "coverage", COVERAGE_COLUMN_SPECS, "coverage ledger", problems, COVERAGE_PLACEHOLDER_PATTERNS
@@ -704,6 +454,7 @@ def check_coverage(report, index, incomplete, problems):
 
 def check_files(report, index, incomplete, problems):
     """Validate files.md / files/*.md classes, line-count thresholds, and decisions."""
+    paths = set()
     for name, row in iter_ledger_rows(
         report, "files", FILES_COLUMN_SPECS, "file inventory", problems, FILES_PLACEHOLDER_PATTERNS
     ):
@@ -712,6 +463,12 @@ def check_files(report, index, incomplete, problems):
 
         if file_path.lower() == "[path]":
             problems.append("{}: contains unfilled template placeholder `[path]`.".format(name))
+        elif not file_path:
+            problems.append(f"{name}: missing file path.")
+        elif file_path in paths:
+            problems.append(f"{name}: file inventory lists `{file_path}` twice.")
+        else:
+            paths.add(file_path)
 
         if file_class.lower() not in FILE_CLASSES:
             problems.append("{}: `{}` has unrecognized class `{}`.".format(name, file_path, file_class))
@@ -777,16 +534,24 @@ def check_files(report, index, incomplete, problems):
                 problems.append("{}: `{}` is excluded and needs an `excluded - <reason>`, finding, or not-covered decision.".format(name, file_path))
         elif threshold == "under 350" and not (has_reviewed_ok or has_finding or has_waiver or has_not_covered):
             problems.append("{}: `{}` is under 350 and has no recognized decision.".format(name, file_path))
+    return paths
+
+
+def inspect_report(report):
+    problems = []
+    index, incomplete, mode = check_readme(report, report.readme, problems)
+    check_cards(report, index, problems)
+    coverage_rows = check_coverage(report, index, incomplete, problems)
+    paths = check_files(report, index, incomplete, problems)
+    return Inspection(problems, index, coverage_rows, paths, mode)
 
 
 def check(report):
-    problems = []
-    readme_clean = strip_fenced_blocks((report / "README.md").read_text(encoding="utf-8"))
-    index, incomplete = check_readme(report, readme_clean, problems)
-    check_cards(report, index, problems)
-    coverage_rows = check_coverage(report, index, incomplete, problems)
-    check_files(report, index, incomplete, problems)
-    return problems, len(index), coverage_rows
+    try:
+        result = inspect_report(ReportPages.capture(report))
+    except (OSError, ValueError) as exc:
+        return [str(exc)], 0, 0
+    return result.problems, len(result.findings), result.coverage_rows
 
 
 def main(argv):

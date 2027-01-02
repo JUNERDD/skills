@@ -1,5 +1,10 @@
 .DS_Store
 .debug-logs/
+
+# Local review reports and repair records
+/tmp/reviews/
+
+# Python
 __pycache__/
 *.pyc
 

@@ -1,5 +1,11 @@
 # Chrome DevTools MCP for Aside
 
+Follow [channel selection](../SKILL.md#choose-the-channel). Before setup,
+identify the dedicated tool or existing capture needed for this task.
+Check the available tool descriptions before requesting remote debugging.
+For raw events or pausing breakpoints, proceed only if the server explicitly
+supports the required operation. `set_logpoints` logs without pausing.
+
 Use the server configured for the user's running Aside, conventionally
 `chrome-devtools-aside`. A generic `chrome-devtools` server can launch a
 separate Chrome profile. Neither a server name nor a matching URL alone

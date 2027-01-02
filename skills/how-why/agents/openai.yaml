@@ -1,0 +1,4 @@
+interface:
+  display_name: "How & Why"
+  short_description: "Trace how code works and why its design changed"
+  default_prompt: "Use $how-why to explain how this code works and what the project history says about its design."
