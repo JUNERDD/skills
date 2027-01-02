@@ -110,8 +110,16 @@ node scripts/sync-skill-links.mjs doctor
 This creates one top-level symlink per skill. Existing skill contents update
 through the links immediately, while managed Git hooks and a pinned synchronizer
 stored outside the checkout reconcile skill additions, removals, and renames.
-The installer refuses name collisions and only removes links recorded as
-belonging to this checkout. See
+The installer refuses name collisions and preserves unrelated skills.
+To share this collection across runtimes, repeat `--target` for every directory
+you want to manage, including any existing targets you want to keep.
+
+```bash
+node scripts/sync-skill-links.mjs install --target ~/.agents/skills --target ~/.claude/skills
+```
+
+Run `install` without `--target` to refresh the managed Git hooks and keep the
+current directories. The first install defaults to `~/.agents/skills`. See
 [`docs/INSTALL.md`](./docs/INSTALL.md) for migration, hook integration, manual
 sync, and uninstall details.
 
