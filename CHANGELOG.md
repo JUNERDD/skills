@@ -4,6 +4,16 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.32] - 2027-01-02
+
+### Changed
+
+- Replace Bugbot and Thermobot with Code Doctor. Install `code-doctor` to review correctness and maintainability together or separately. Existing reports still work for targeted repairs and verification.
+- Redirect the former catalog pages to Code Doctor and keep local review reports and repair records under `tmp/reviews/` out of Git.
+- Add `how-why` for read-only explanations of code paths and the design decisions documented in project history.
+- Expand `product-motion-film` guidance on reference timing, framing moving subjects, diagnosing visual issues and reopening editable projects.
+- Prefer native Aside CDP for memory leak checks and local file selection in `aside-devtools`.
+
 ## [0.2.31] - 2026-12-25
 
 ### Changed
