@@ -1,4 +1,4 @@
-# Runtime Debugging Reference
+# Runtime capture reference
 
 Use this reference for collector selection, language-neutral instrumentation, dashboard operation, evidence reading, and cleanup.
 
@@ -25,16 +25,16 @@ Use this reference for collector selection, language-neutral instrumentation, da
 - Dashboard startup, recovery, and interactions
 - CORS and security
 - Reproduction handoff
-- In-scope root-cause repair verification
+- Verification capture
 - Final cleanup
 
 ## Session selection
 
-Treat lifecycle scope as `investigation > collector session > run`. The investigation is one reported bug tracked by one evolving ledger. A collector session is the concrete process, exact ready file, endpoint, port, dashboard, and evidence file used by that investigation. A run is one failing, blind-spot, or verification pass identified by `runId`. User replies, evidence analysis, context compaction, repair work, and a fresh `runId` do not create a collector-session boundary.
+Treat lifecycle scope as `investigation > collector session > run`. The ledger tracks one standalone capture task or one Code Doctor investigation. A collector session is the concrete process, exact ready file, endpoint, port, dashboard, and evidence file used by that investigation. Each observation window or reproduction has its own `runId`. User replies, evidence analysis, context compaction, repair work, and a fresh `runId` do not create a collector-session boundary.
 
 Prefer this order:
 
-1. For a continuing investigation, read its ledger and run `scripts/debug_session.py resume --ready-file <READY_FILE>` with the exact active ready file recorded there.
+1. For a continuing investigation with an active bundled collector, read its ledger and run `scripts/debug_session.py resume --ready-file <READY_FILE>` with the exact active ready file recorded there.
 2. When establishing the investigation's initial session, reuse an authoritative project or host logger supplied by the host or user.
 3. Otherwise start the bundled local collector once and send events with the target runtime's ordinary HTTP client.
 4. Use direct NDJSON append only as an explicit collector-free fallback when HTTP ingestion and an authoritative logger are both unavailable. Do not present that fallback as a live collector session: dashboard collection controls, HTTP response confirmation, and collector-managed Clear do not govern direct writers.
@@ -43,7 +43,9 @@ Never scan `.debug-logs/`, the workspace, process lists, or port ranges to guess
 
 The bundled collector and lifecycle CLI use only Python standard-library code. They do not require a language-specific producer library.
 
-Only delete artifacts created by the current skill invocation. Never delete files owned by a host-provided session.
+Ownership follows the investigation across turns and skill calls. When establishing a session, record who created it, its ownership (`owned`, `host-provided` or `shared`), workspace, session ID, start time, exact ready file, endpoint and evidence path in the ledger. Record any temporary instrumentation this investigation adds. Keep tokens out of the ledger.
+
+Before reusing or retiring an active session, compare the identity returned by `resume` with that record. A healthy response proves reachability alone. Only the matching session started and owned by this investigation qualifies for automatic cleanup, including on later verification runs. If identity or ownership is uncertain, leave the session and files intact and report the discrepancy. Never stop, clear or delete a shared or host-owned session as part of cleanup.
 
 ## Resolve Python and skill root
 
@@ -76,7 +78,7 @@ Treat exit code `0` as a passed structural gate, `1` as plan validation failure,
 
 ## Resume the active local session
 
-Before any `start` on a continuing investigation, recover the exact active ready file from its ledger:
+When the ledger lists an active local collector, recover that exact session before considering a replacement.
 
 ```bash
 "$PYTHON_BIN" <SKILL_ROOT>/scripts/debug_session.py resume \
@@ -204,42 +206,42 @@ Use the lifecycle CLI rather than reimplementing token handling and cleanup in s
   --ready-file <READY_FILE> \
   --locations-file <PLAN_FILE>
 
-# Stop and remove collector-owned artifacts
+# Stop a verified owned collector while retaining its files
 "$PYTHON_BIN" <SKILL_ROOT>/scripts/debug_session.py stop \
-  --ready-file <READY_FILE>
+  --ready-file <READY_FILE> --keep-artifacts
 ```
 
 Keep session `resume` and collection `resume-recording` distinct. Session `resume` validates and reuses an existing process without changing collection state. `resume-recording` opens the existing collector write gate for future requests.
 
-Use `--keep-artifacts` on `stop` only when the user asks to retain raw evidence. Use `--delete-root-cause-document <PATH>` only after a terminal diagnosis or successful repair verification and after updating the document's cleanup status.
+Apply the evidence retention rule in [final cleanup](#final-cleanup) before clearing or stopping. Omit `--keep-artifacts` only when the owned files may be deleted. Leave the investigation ledger with Code Doctor. Omit `--delete-root-cause-document`.
 
 ## Post-run analysis snapshot
 
-After a failing, blind-spot, or verification handoff is complete, including through an ordinary user message, the agent closes collection:
+When a run on an active bundled collector ends, including through an ordinary user completion message, the agent closes collection. For [saved evidence](#evidence-summarization), skip this procedure.
 
 1. Recover the investigation ledger's exact active ready file with session `resume`.
 2. Use the available, already-authorized cleanup path to detach run-owned producers and finish finite pending logging calls. Preserve available checkpoint and source/accepted-count metadata without inventing a universal client drain protocol.
 3. If the checkpoint, shutdown, or delivery cannot be confirmed, record the limitation and close the capture as incomplete. Do not wait for an instrumentation-only seal or require the user to click, blur, navigate, open DevTools, or operate Dashboard Stop/Freeze solely to finish collection.
 4. Run `freeze-recording --ready-file <READY_FILE>`, then refresh `dashboard-status` and require `recording: frozen` before taking a stable analysis snapshot. Record the cutoff and capture completeness separately; a user message is not a runtime sentinel.
-5. Summarize and read the bounded persisted evidence, checking checkpoint presence and source/accepted/persisted counts. Analyze usable records even when capture is incomplete. Keep absence claims inconclusive where delivery is unproven, and request another run only for a material evidence gap identified during analysis. Keep the collector frozen throughout analysis and repair.
+5. Summarize and read the bounded persisted evidence, checking checkpoint presence and source/accepted/persisted counts. Include usable observations from incomplete captures and describe any delivery gaps. Return them to the caller and leave the collector frozen until release or a prepared next run.
 
 Freeze is a write gate, not a delivery checkpoint. Do not require a language-specific client state machine before using it.
 
 ## Health, clear, and restart rules
 
-Before every deliberate recording pass:
+For a bundled collector, apply these steps before each deliberate capture. Skip previous-run steps on a new session. For shared or host-provided logging, follow its ownership and retention policy. Never clear unrelated records or replace another operator’s locations.
 
 1. Read the same investigation ledger and recover its exact active ready file; do not search for alternatives.
 2. Run `resume --ready-file <READY_FILE>` before any `start` attempt.
-3. If resume succeeds, keep the same collector, endpoint, port, and dashboard. Do not call `start` or `open-dashboard` as part of the new pass.
+3. If resume succeeds and [identity and ownership match](#session-selection), keep the same collector, endpoint, port and dashboard. On a mismatch leave the session untouched and report the discrepancy. Do not call `start` or `open-dashboard` as part of the new pass.
 4. If the ready file is missing or the collector is unreachable, or an explicit isolation/replacement directive applies, preserve needed evidence, append the prior session status and replacement reason to the ledger, start the replacement, and record its exact ready file as active.
 5. Patch temporary endpoint constants only when an allowed replacement changed the port.
-6. Finish the previous run's analysis and ledger transition, then preserve any raw evidence that must survive log truncation.
+6. While still frozen, record the previous run and its plan. Preserve any requested, incomplete or still-needed evidence outside the log before clearing it. If preservation fails, keep the original intact.
 7. Remove superseded temporary probes, debug logging calls, and breakpoints or debugger statements; retain only instrumentation required by the next validated plan or verification run, and sync the exact remaining active location set.
-8. Run `clear` so the next pass does not inherit prior log records or log-derived counters. Clear remains valid while frozen and does not Resume collection.
+8. Clear only the verified investigation-owned log after preserving evidence. Clear leaves the recording gate frozen. For shared logs isolate the next run by ID and follow host policy.
 9. Run `dashboard-status`. If it reports `recording: frozen`, run `resume-recording`, rerun `dashboard-status`, and require `recording: live` before reproduction.
 10. Use a fresh `runId` within the same healthy collector session.
-11. Send one bounded test event through the selected project/host logger or target-runtime HTTP adapter and verify that the collector persisted it. Clear that test event before the deliberate run when it would pollute evidence.
+11. Send one bounded test event through the selected project/host logger or target-runtime HTTP adapter and verify that the collector persisted it. Isolate it with a separate run ID. Apply the same ownership and retention checks before any clear.
 
 A fresh `runId` separates evidence; it never requests or implies a fresh collector session.
 
@@ -272,7 +274,7 @@ Use the validated coverage plan as the location source whenever possible. `sync-
 }
 ```
 
-The collector accepts and validates `location`, `hypothesisIds`, and `probeId` or `probeIds`; the location sidecar retains those mappings. Use replace semantics: send the full active set after adding, moving, or deleting probes. Sync an empty `locations` list after removing all instrumentation. Validate a coverage plan with `scripts/debug_plan.py` before syncing it.
+The collector accepts `location`, `hypothesisIds` and `probeId` or `probeIds`. A sync replaces the entire set. Validate the plan with `scripts/debug_plan.py` first. For an owned session, send the full active set after each change and an empty list after cleanup. For a shared session, preserve other locations and follow host policy.
 
 Each location must be relative to `workspaceRoot`, include a line number, resolve to an existing file, and remain inside the workspace.
 
@@ -314,7 +316,7 @@ Required for planned probes:
 
 - `runId`
 - `probeId`
-- `hypothesisIds` or backward-compatible `hypothesisId`
+- `hypothesisIds` matching the plan (`[]` for `captureContract`, legacy `hypothesisId` accepted for existing logs)
 - `location`
 - `event`
 - `timestamp`
@@ -446,7 +448,9 @@ The bundled collector does not prove the producer's source count. Keep a source-
 
 ## Evidence summarization
 
-Summarize large logs before loading raw entries into model context:
+For an exported snapshot, archived NDJSON or the saved file of a stopped collector, read the file directly. No ready file, collector command, plan or new run is required. Note the source, any known cutoff, missing context and delivery limits. A failed connection to an active collector does not establish that its log is static. Require the [recording lock](../SKILL.md#analysis-recording-lock) before inspecting an active collector's log.
+
+Summarize before reading raw volume. Use the actual run ID when known. Omit `--run-id` to discover available runs and omit `--expected-probes-file` when there is no matching plan. Without a plan, report observed events and gaps without claiming full probe coverage.
 
 ```bash
 "$PYTHON_BIN" <SKILL_ROOT>/scripts/summarize_debug_log.py \
@@ -480,11 +484,8 @@ After summarization:
 2. Check flow start and the configured terminal or observation-checkpoint sentinel; record missing evidence as a capture limitation rather than requesting another completion action from the user.
 3. Compare available source/emitted counts with persisted NDJSON records for the same bounded interval.
 4. Check send errors, invalid lines, missing planned probes, and source or causal-sequence gaps.
-5. Treat an unexplained missing event as incomplete delivery or `INCONCLUSIVE`, not as proof that product code did not execute.
-6. Identify the earliest invalid value, invariant failure, or invalid ordering.
-7. Read the raw NDJSON lines for that causal interval.
-8. Cite probe ID, location, run, correlation, sequence, and selected data.
-9. Evaluate every hypothesis, including `NOT_REACHED` paths.
+5. Mark unexplained missing events as gaps in coverage or delivery. Do not infer whether product code executed.
+6. Read only the requested interval. Cite run, correlation, probe ID, location, sequence and selected redacted values. Return relevant positive observations even if completeness is uncertain.
 
 Do not paste the entire NDJSON file into chat when a compact summary and targeted lines suffice.
 
@@ -503,7 +504,7 @@ Use this manual recovery sequence only for newly established sessions whose dash
 5. If the page still does not load, surface the exact URL and errors. Do not restart a healthy collector merely to open the page.
 6. Continue evidence collection through the CLI and NDJSON file.
 
-Dashboard visibility, frontend confirmation, and opener recovery must not block logging, reproduction, analysis, or cleanup and must not appear in the coverage plan as evidence. Authoritative collection state is separate: require live before a deliberate recording pass and frozen before collector-evidence analysis. Use `--no-open-dashboard` only when the collector host is verified to have no local graphical browser; do not use it merely because the user owns the reproduction.
+Dashboard visibility, frontend confirmation, and opener recovery must not block logging, reproduction, analysis, or cleanup and must not appear in the coverage plan as evidence. Authoritative collection state is separate: require live before a deliberate recording pass and frozen before analysis of an active collector’s log. Use `--no-open-dashboard` only when the collector host is verified to have no local graphical browser; do not use it merely because the user owns the reproduction.
 
 Preserve these frontend behaviors:
 
@@ -529,7 +530,7 @@ The collector binds to `127.0.0.1` by default.
 
 Apply the reproduction-run rules in `SKILL.md`; the steps below implement the default user-handoff path. Requesting the user to operate their own browser or application is a manual handoff, not agent-operated browser automation, and does not justify disabling dashboard auto-open.
 
-For user-owned reproduction, use the canonical Markdown template and pre-send checks in `SKILL.md`. Its rendered blocks must remain distinct: the dashboard opening paragraph, `### Failure contract`, `### Coverage`, `### Residual ambiguities`, and the final `### Reproduction` ordered list. Preserve the required coverage content: hypothesis families and mapped coverage; breakpoint, probe, and shared-probe counts; causal-boundary coverage; the one-event-per-occurrence policy; selected logging path; and payload, privacy, and perturbation controls.
+For a user-owned run, use the [handoff template](../SKILL.md#user-reproduction-handoff). Begin with the dashboard line. Use `### Capture objective` for `captureContract` or `### Failure contract` for `failureContract`, then `### Coverage`, `### Residual ambiguities` and the final `### Reproduction` list.
 
 Before sending that handoff, inspect every active probe and emitter. Require it to use the selected project/host logger or target-runtime HTTP adapter, preserve the event schema, surface send errors, and avoid blocking the product path. Send and verify one bounded test event, then Clear it before the deliberate run when necessary.
 
@@ -539,30 +540,18 @@ Define the product result the user should observe and invite an ordinary message
 
 Make the reproduction request the final visible section and stop. An existing host completion action may be offered as an alternative to a message, never an additional requirement. Apply [Interpreting reproduction replies](../SKILL.md#interpreting-reproduction-replies): a clear completion report starts the agent-owned post-run snapshot procedure immediately in the same run, even if an injected checkpoint or seal is missing. Treat the reply as the user's report, never as proof that the checkpoint occurred or logs persisted. For a validated agent-autonomous plan, execute the reproduction directly after the runtime gate instead of asking the user.
 
-Use one `runId` for the clean initial reproduction. Do not mix setup activity with the failing flow. For an intentionally long-lived flow, give the user the plan's exact checkpoint condition; reaching it ends the evidence window, not the business stream. When the run completes, record its purpose, owner, delegation, evidence filter, persisted-count confidence, and status in the ledger before changing the plan's `run` block.
+Use one `runId` for each capture. Keep setup activity outside the recorded flow. For an intentionally long-lived flow, give the user the plan's exact checkpoint condition. The business stream continues beyond the evidence window. When the run completes, record its plan path, purpose, owner, delegation, evidence filter, persisted-count confidence and status in the ledger before preparing the next plan.
 
-## In-scope root-cause repair verification
+## Verification capture
 
-- Apply this section whenever repair is in scope under the completion rules in `SKILL.md`; do not wait for a second authorization after proving the cause. Keep discriminating probes active while applying the repair.
-- Eliminate the evidence-proven causal mechanism and restore its violated invariant or contract at the owning boundary.
-- Treat change size as a constraint, not the objective. After establishing causal sufficiency, choose the narrowest safe, coherent repair; include every causally necessary file or layer and exclude unrelated cleanup.
-- Do not substitute a smaller downstream guard, fallback, or coercion while the proven causal mechanism remains active.
-- Use a new `runId`, such as `post-repair`.
-- Default verification to user ownership. Apply a still-valid `remaining-runs` delegation or a new explicit verification delegation only after assigning the new verification `runId`; require its `effectiveRunId` to match.
-- Reproduce the same flow and compare the same probe IDs and invariants; for user ownership, issue the canonical handoff again and pause for completion.
-- Treat a missing post-repair symptom as insufficient when the flow itself did not complete.
-- If verification fails, preserve the failed-repair evidence and update the same investigation document.
+When Code Doctor requests a comparison, use the same flow, stable probe IDs and invariant measurements with a fresh `runId`. Confirm locations after edits. Revalidate the plan including the new run's owner. Default to user handoff unless an explicit delegation covers this run. Record whether the requested path and checkpoint were reached, and preserve the before and after observations. Return the evidence to Code Doctor for the verdict, including any incomplete or failed run.
 
 ## Final cleanup
 
-After a diagnosis-only evidence handoff completes, or after an in-scope repair verifies:
+For a capture-only request, clean up after collecting the requested evidence. During a Code Doctor investigation, wait for its release after diagnosis, repair or verification, regardless of the plan type. Returning a frozen snapshot does not end the investigation. Respect any explicit request to keep a collector running.
 
-1. Search every instrumented path for `#region agent log`, remove each complete paired temporary region including its two marker comments, then remove any remaining temporary probe, debug logging call, native breakpoint, endpoint constant, header, or debug-only import; verify that no agent-log start marker or retired debug event remains.
-2. For a session owned by this invocation, sync `{"locations": []}`. For a host-provided or shared session, remove or report only this invocation's locations according to host policy; never replace shared location state with an empty set.
-3. Update any investigation document with the terminal diagnosis or verification status and cleanup decision.
-4. Run `debug_session.py stop --ready-file <READY_FILE>` only when this invocation started and owns the session. By default this closes logging and deletes its owned NDJSON, service log, location state, and ready-file artifacts; retain them only under an explicit evidence-retention decision. Never stop a host-provided or shared collector.
-5. For an owned session, verify every `ownedArtifacts` path is absent unless `--keep-artifacts` was requested.
-6. Remove an empty `.debug-logs/` directory only when this invocation created it.
-7. Delete or retain the coverage plan and investigation document according to [root-cause-document.md](./root-cause-document.md).
-
-Do not use Git status as cleanup proof because `.debug-logs/` is commonly ignored.
+1. Preserve requested, incomplete and still-needed evidence **before** any destructive command. Export it to an authorized separate file and verify the copy, or pass `--keep-artifacts` when stopping. If preservation fails, leave the originals intact. Keep shared ledgers and plans for unresolved work.
+2. Remove only the investigation's temporary instrumentation. Check the recorded paths and marker pairs, remove complete owned regions and retire remaining probes, helpers, breakpoints and endpoints. Preserve permanent edits and other owners' instrumentation.
+3. [Verify session identity and ownership](#session-selection) against the ledger, even if the session started in an earlier call. For the matching owned session, sync `{"locations": []}` when all probes are retired. For a shared or host-provided session, remove or report only the investigation's locations as host policy permits.
+4. Stop only the verified owned collector using `debug_session.py stop --ready-file <READY_FILE>` with the retention choice from step 1. By default this deletes the owned NDJSON, service log, location state and ready file. Verify retained or deleted paths against `ownedArtifacts`. Do not start a replacement to clean up a stopped or unreachable collector.
+5. Update the ledger with the release, session status, retained paths and unresolved resources. Delete only the investigation's unneeded ephemeral files. Remove an empty `.debug-logs/` only if this investigation created it. Verify ignored paths directly and return cleanup status to the caller.

@@ -102,7 +102,7 @@ Do not mutate one event object and reuse it for later occurrences. Do not let se
 
 ## Complete fetch capture
 
-Wrap global or shared `fetch` only when the failure contract requires every application request during the covered page lifetime. For a localized non-network bug, prefer targeted boundary probes.
+Wrap global or shared `fetch` only when the requested capture requires every application request during the covered page lifetime. For a localized observation, prefer targeted boundary probes.
 
 A complete wrapper must:
 
@@ -184,7 +184,7 @@ Collector Freeze/Resume state is not page-local. A new or reloaded page must rea
 
 ## Browser coverage gate
 
-Before the failing run, require:
+Check these conditions before a browser capture. Apply the collector controls only when using a collector.
 
 - [ ] The plan identifies page-lifecycle boundaries and a realistic continuity strategy.
 - [ ] The selected project/host logger or target-runtime HTTP adapter is actually called by every active browser probe.

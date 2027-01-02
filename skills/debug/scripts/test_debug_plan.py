@@ -157,6 +157,25 @@ def valid_plan() -> dict:
     }
 
 
+def capture_plan() -> dict:
+    plan = valid_plan()
+    del plan["failureContract"], plan["hypotheses"], plan["excludedCauseFamilies"]
+    del plan["coverage"]["causeFamiliesReviewed"]
+    plan["captureContract"] = {
+        "objective": "Record the order of search result commits.",
+        "trigger": "Issue two overlapping searches.",
+        "scope": "Local search page.",
+        "constraints": [],
+    }
+    plan["run"]["runId"] = "capture-search"
+    breakpoints = plan["debuggerStrategy"]["breakpoints"]
+    breakpoints[0]["rationale"] = "Inspect each response before commit."
+    del breakpoints[0]["condition"]
+    for item in breakpoints + plan["probes"]:
+        item["hypothesisIds"] = []
+    return plan
+
+
 def valid_observation_checkpoint_plan() -> dict:
     plan = valid_plan()
     plan["run"]["completion"] = {
@@ -216,6 +235,79 @@ class DebugPlanTests(unittest.TestCase):
         self.assertEqual(report["counts"]["initialBreakpoints"], 2)
         self.assertEqual(report["counts"]["deferredBreakpoints"], 0)
         self.assertEqual(report["counts"]["excludedCauseFamilies"], 1)
+
+    def test_capture_without_diagnosis_tracks_shared_boundaries(self) -> None:
+        plan = capture_plan()
+        plan["boundaries"].append({"id": "B-render", "invariant": "Render once per commit."})
+        plan["debuggerStrategy"]["breakpoints"][1]["boundaryIds"] = ["B-render"]
+        plan["probes"][1]["boundaryIds"].append("B-render")
+        result = self.run_cli(plan)
+        self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+        counts = json.loads(result.stdout)["counts"]
+        self.assertEqual(counts["hypotheses"], 0)
+        self.assertEqual(counts["excludedCauseFamilies"], 0)
+        self.assertEqual(counts["sharedProbes"], 1)
+
+    def test_exactly_one_contract_is_required(self) -> None:
+        plan = valid_plan()
+        plan["captureContract"] = capture_plan()["captureContract"]
+        self.assertEqual(self.run_cli(plan).returncode, 1)
+        del plan["captureContract"], plan["failureContract"]
+        self.assertEqual(self.run_cli(plan).returncode, 1)
+
+    def test_capture_contract_fields_are_strict(self) -> None:
+        plan = capture_plan()
+        plan["captureContract"] = {"objective": "", "trigger": 7, "constraints": [""], "firstN": 5}
+        result = self.run_cli(plan)
+        self.assertEqual(result.returncode, 1)
+        errors = "\n".join(json.loads(result.stdout)["errors"])
+        for key in ("objective", "trigger", "scope", "constraints[0]"):
+            self.assertIn(f"captureContract.{key}", errors)
+        self.assertIn("firstN", errors)
+
+    def test_capture_rejects_diagnosis_fields_and_requires_empty_id_arrays(self) -> None:
+        plan = capture_plan()
+        plan["hypotheses"] = []
+        plan["excludedCauseFamilies"] = []
+        plan["coverage"]["causeFamiliesReviewed"] = True
+        del plan["debuggerStrategy"]["breakpoints"][0]["hypothesisIds"]
+        plan["probes"][0]["hypothesisIds"] = ["H-extra"]
+        del plan["probes"][1]["hypothesisIds"]
+        result = self.run_cli(plan)
+        self.assertEqual(result.returncode, 1)
+        errors = "\n".join(json.loads(result.stdout)["errors"])
+        for key in (
+            "hypotheses", "excludedCauseFamilies", "causeFamiliesReviewed",
+            "debuggerStrategy.breakpoints[0].hypothesisIds",
+            "probes[0].hypothesisIds", "probes[1].hypothesisIds",
+        ):
+            self.assertIn(key, errors)
+
+    def test_capture_requires_non_sentinel_boundary_even_when_other_probes_cover_it(self) -> None:
+        for refs in ([], ["B-unknown"]):
+            with self.subTest(refs=refs):
+                plan = capture_plan()
+                plan["probes"][0]["boundaryIds"] = ["B-search-flow"]
+                plan["probes"][1]["boundaryIds"] = refs
+                result = self.run_cli(plan)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("probes[1].boundaryIds", result.stdout)
+
+    def test_capture_preserves_run_and_coverage_gates(self) -> None:
+        plan = capture_plan()
+        plan["run"]["reproductionOwner"] = "agent"
+        plan["probes"].pop()
+        plan["probes"][1]["expectedOccurrence"] = "first"
+        plan["debuggerStrategy"]["breakpoints"] = []
+        plan["coverage"]["privacyReviewed"] = False
+        result = self.run_cli(plan)
+        self.assertEqual(result.returncode, 1)
+        errors = "\n".join(json.loads(result.stdout)["errors"])
+        for key in (
+            "run.reproductionDelegation", "flow-terminal sentinel", "expectedOccurrence",
+            "debuggerStrategy.breakpoints", "boundaries[0]", "coverage.privacyReviewed",
+        ):
+            self.assertIn(key, errors)
 
     def test_attached_debugger_accepts_initial_and_deferred_breakpoints(self) -> None:
         plan = valid_plan()

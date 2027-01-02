@@ -20,6 +20,19 @@ Do not install the collection through this older nested layout:
 
 Some runtimes do not recurse through that extra collection directory.
 
+## Installing Code Doctor
+
+The full collection already includes both Code Doctor and `debug`. If the user
+requests Code Doctor without the rest of the collection, install the pair in
+the requested scope and skip the collection setup below.
+
+```bash
+npx skills@latest add JUNERDD/skills --skill code-doctor --skill debug
+```
+
+If the user explicitly requests just one of these skills, keep only its
+`--skill` flag. Add `--copy` for runtimes that reject directory symlinks.
+
 ## Path Rules
 
 - Keep the source skills in the `JUNERDD/skills` checkout.
@@ -238,13 +251,12 @@ hook assets before removing the installation state file.
 
 ## Runtimes That Reject Directory Symlinks
 
-The flat link farm assumes the runtime follows a top-level directory symlink
-when it checks for `SKILL.md`. If a runtime rejects symlinked directories rather
-than merely avoiding recursive discovery, install individual skills as copied
-packages instead:
+If a runtime cannot follow top-level directory symlinks, add `--copy` to the
+install command for the selected skills. For example, to install Code Doctor
+with runtime capture, run
 
 ```bash
-npx skills@latest add JUNERDD/skills --skill <skill-name>
+npx skills@latest add JUNERDD/skills --skill code-doctor --skill debug --copy
 ```
 
 Copied installs require an explicit reinstall to receive source updates and do

@@ -11,5 +11,6 @@ export function getSkillSourceUrl(slug: string) {
 }
 
 export function getSkillInstallCommand(slug: string) {
-  return `npx skills@latest add JUNERDD/skills --skill ${slug}`;
+  const companion = slug === "code-doctor" ? " --skill debug" : "";
+  return `npx skills@latest add JUNERDD/skills --skill ${slug}${companion}`;
 }
