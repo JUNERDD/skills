@@ -38,9 +38,9 @@ If you are deciding what to install, start here:
 - [`split-commits`](#split-commits) - split a mixed working tree into focused local commits
 - [`multitask-coordinator`](#multitask-coordinator) - coordinate multi-step work across subagents and sub-task sessions with hierarchical task and decision ownership
 - [`plan-mode`](#plan-mode) - create directory-backed editable implementation plans within the requested scope
-- [`debug`](#debug) - batch broad first-pass breakpoints, then prove, repair, and verify runtime bugs
+- [`debug`](#debug) - capture runtime evidence with breakpoints, structured probes and a local dashboard
 - [`aside-devtools`](#aside-devtools) - debug Aside tabs with native Aside CDP or the ChatGPT browser extension in Codex
-- [Code Doctor](#code-doctor) - review behavior and structure together or separately, then verify authorized repairs
+- [Code Doctor](#code-doctor) - diagnose reported bugs, review changes and verify authorized repairs
 - [`artifact-template-soft-focus-color-haze`](#artifact-template-soft-focus-color-haze) - create restrained abstract color-haze images from mode-specific style references
 - [`high-fidelity-prototype`](#high-fidelity-prototype) - build and test interactive prototypes from a brief, design reference, or existing product
 - [`product-motion-film`](#product-motion-film) - direct, animate, and review product films with motion and sound drawn from the product
@@ -70,6 +70,8 @@ Install a specific skill:
 npx skills@latest add JUNERDD/skills --skill <skill-name>
 ```
 
+For [Code Doctor](#code-doctor), include `--skill debug` in the same command for runtime capture. The website's Code Doctor install button copies both selections.
+
 Install globally for Codex:
 
 ```bash
@@ -92,7 +94,7 @@ npx skills@latest add JUNERDD/skills --skill composable-components
 npx skills@latest add JUNERDD/skills --skill find-local-skill
 npx skills@latest add JUNERDD/skills --skill github-context7-research
 npx skills@latest add JUNERDD/skills --skill how-why
-npx skills@latest add JUNERDD/skills --skill code-doctor
+npx skills@latest add JUNERDD/skills --skill code-doctor --skill debug
 npx skills@latest add JUNERDD/skills --skill artifact-template-soft-focus-color-haze
 npx skills@latest add JUNERDD/skills --skill high-fidelity-prototype
 npx skills@latest add JUNERDD/skills --skill product-motion-film
@@ -402,9 +404,13 @@ Key entry points:
 
 ### `debug`
 
-[`skills/debug/`](./skills/debug/) provides coverage-first, end-to-end runtime debugging and repair for application bugs, regressions, flaky or expensive reproductions, long-lived real-time streams, and unclear failures. It builds a code-grounded causal map, validates one machine-readable plan for hypotheses, native-debugger strategy, breakpoint batching, and structured probes, then installs every safe nonredundant first-pass breakpoint in one setup phase instead of advancing through a token one- or two-breakpoint set. When pausing is unsafe or unavailable, it retains the full candidate batch as explicitly reasoned deferred breakpoints and uses validated non-pausing probes without weakening evidence coverage. The workflow maximizes discriminating evidence from the first failing reproduction or bounded observation window, proves the origin-to-symptom chain, repairs the causal mechanism, verifies the original failure contract in a separate run, and cleans up temporary instrumentation. Requests to debug, troubleshoot, fix, repair, or resolve follow this full loop unless the user explicitly asks for diagnosis-only work. Each runtime run uses a user handoff by default. A pre-run assignment of the runtime investigation may select an autonomous agent chain, but asking the agent to investigate after a completed user run resumes evidence analysis without relabeling that run or transferring future reproduction ownership; a future run changes owner only through explicit run-scoped delegation. User handoffs use normal product actions followed by an ordinary completion message; no fixed phrase or separate manual end-of-capture action is required. That message immediately starts agent-owned collection shutdown and freezing in the same run. If a runtime checkpoint, producer shutdown, or delivery cannot be confirmed, the agent records incomplete capture and analyzes the usable persisted evidence without treating missing events as proof of absence. Recording stays frozen throughout analysis and repair and resumes only after the next run is prepared. Lifecycle scope is explicit: one investigation and ledger may contain one or more collector sessions, and each collector session may contain multiple run IDs. Across user replies, evidence analysis, context compaction, repair, and new runs, the agent resumes the ledger's exact active ready file and reuses every healthy collector and dashboard instead of creating another port or UI. Browser-capable local sessions automatically attempt to open and confirm the bundled dashboard with bounded fallback attempts only when first established; user-owned reproduction never disables that default, and only a verified no-local-GUI host opts out. The skill does not inject a bundled language-specific logging client: it prefers an existing project or host logger, otherwise the target runtime's native HTTP support, with collector-free direct NDJSON append as a locked single-writer fallback. Every accepted probe occurrence remains one independent persisted event; the single `/ingest` endpoint may carry one event or an exact multi-event envelope without changing event count.
+[`debug`](./skills/debug/SKILL.md) captures runtime evidence. Use it to record a flow, operate the collector or summarize a run. It reports what happened, flags gaps and cleans up temporary instrumentation without diagnosing a bug or changing application behavior.
 
-Install:
+> `$debug Record the order of requests and responses for two searches and save the trace.`
+
+If you ask `$debug` to explain or fix a bug, [Code Doctor](#code-doctor) leads the investigation. It checks existing evidence first and calls on `debug` when a runtime observation is missing. Code Doctor interprets the results, makes authorized repairs and decides whether verification passed.
+
+For capture alone, install `debug`. The [Code Doctor installation](#code-doctor) includes both skills.
 
 ```bash
 npx skills@latest add JUNERDD/skills --skill debug
@@ -416,7 +422,6 @@ Key entry points:
 - Coverage-first planning: [`skills/debug/references/coverage-first-debugging.md`](./skills/debug/references/coverage-first-debugging.md)
 - Operator reference: [`skills/debug/references/runtime-debugging.md`](./skills/debug/references/runtime-debugging.md)
 - Browser and streaming instrumentation: [`skills/debug/references/browser-debugging.md`](./skills/debug/references/browser-debugging.md)
-- Root-cause report rules: [`skills/debug/references/root-cause-document.md`](./skills/debug/references/root-cause-document.md)
 - Coverage-plan validator: [`skills/debug/scripts/debug_plan.py`](./skills/debug/scripts/debug_plan.py)
 - File-relative debug helper resolver: [`skills/debug/scripts/debug_import_path.py`](./skills/debug/scripts/debug_import_path.py)
 - Session helper for start, exact-ready-file resume, status, and cleanup: [`skills/debug/scripts/debug_session.py`](./skills/debug/scripts/debug_session.py)
@@ -427,69 +432,41 @@ Key entry points:
 - Dashboard summary regression tests: [`skills/debug/scripts/test_dashboard_utils.mjs`](./skills/debug/scripts/test_dashboard_utils.mjs)
 - Optional runtime metadata: [`skills/debug/agents/openai.yaml`](./skills/debug/agents/openai.yaml)
 
-### `debug` Skill Snapshot
+### `debug` Capture Workflow
 
-The `debug` skill is designed to prevent speculative fixes by forcing a prove-it loop:
+1. **Choose one contract per run.** Use `captureContract` to observe a flow or record a successful run for comparison, even during a Code Doctor investigation. Specify the objective, trigger, scope and constraints. Use `failureContract` to test specific hypotheses when Code Doctor can state what would confirm or rule out each one.
+2. **Prepare the run.** Map the requested boundaries to probes in one validated plan. Install all safe, distinct breakpoints before execution resumes. When pausing is unsafe or unavailable, record why the breakpoints are deferred and use non-pausing probes. Check helper imports with the project's resolver and verify that a test event reaches storage.
+3. **Record the flow.** Each active probe emits one event per execution. Limit payload size and redact sensitive fields. Keep identifiers for the run, parent flow, operations and requests. For continuous streams, end observation at a defined checkpoint while the business stream continues.
+4. **Close and summarize.** The user performs each reproduction by default. An ordinary completion message triggers producer shutdown, flushing and collection freeze. No extra click is required. Compare source, accepted and persisted counts. If a checkpoint, shutdown or delivery is uncertain, label the capture incomplete and flag the missing evidence.
+5. **Return the evidence.** Send the timeline, evidence paths and gaps to whoever requested the run. Code Doctor can receive either kind of capture. Keep an active collector frozen during analysis. For a follow-up or verification, reuse the healthy session and stable probe IDs with a fresh run ID.
+6. **Clean up.** Code Doctor requests cleanup when a joint investigation ends, even for verification alone. After preserving required evidence, `debug` checks the investigation record for ownership across runs. It removes temporary probes and stops only the investigation's own collector. Shared and host-provided collectors stay running.
 
-1. Resolve scope without redundant approval: debug/fix requests run through repair and verification, while explicitly diagnosis-only requests stop before behavior changes. Default each run to a user handoff; before the first run, an explicit agent assignment may cover the remaining autonomous chain, while later ownership changes require explicit delegation of the applicable future run.
-2. Define the failure contract and terminal or long-lived observation condition, inspect the execution path, and build a causal-boundary map.
-3. Enumerate code-grounded material hypotheses and map both confirming and rejecting evidence to shared probes.
-4. Validate one coverage-plan file with a strict attached/unavailable/unsafe debugger strategy, initial and deferred breakpoint entries, a first-pass breakpoint-batch review gate, a flow-start plus configured terminal or observation-checkpoint sentinel, a fixed `all-occurrences` / `every-execution` cardinality contract, and structured payload-only bounds for every probe.
-5. When a native debugger is attached and pausing is safe, install every safe nonredundant initial breakpoint before the first `run` or `continue`; issue single-location debugger calls back-to-back, and after a pause add the entire newly justified causal-interval batch before resuming. Use non-pausing probes when pause perturbation is unsafe.
-6. Resume the current investigation's exact ready file before any start attempt. Reuse a healthy collector and existing dashboard across turns and run IDs without scanning the workspace or reopening UI; start a collector only when none is recorded, the recorded session is missing or unreachable, or the user or host explicitly requires isolation or replacement. Newly established browser-capable local sessions automatically attempt to open and confirm the dashboard; only a verified host without a usable local graphical browser opts out.
-7. Create shared debug helpers only when justified, resolve every temporary cross-file reference from its actual importer with the target project's module system, optionally use `debug_import_path.py` for slash-delimited file-relative systems, and pass native resolution plus compile, payload-cost, privacy, correlation, adapter, cardinality, and collector gates; every accepted probe occurrence must remain a distinct persisted record. After frozen analysis finishes and before the next pass, remove superseded debug logging and breakpoints, clear stale collector evidence while still frozen, run `debug_session.py resume-recording`, require live status, and copy the refreshed status/URL line before every user-owned reproduction.
-8. Collect one terminal run or bounded observation window. A contextually clear user completion message immediately starts agent-owned shutdown: use available controls to detach producers and finish logging, freeze the collector, then reconcile persistence and classify hypotheses. If a checkpoint, shutdown, or delivery cannot be confirmed, analyze the saved records as incomplete capture without another user completion action. Request a further run only for an identified causal or verification gap.
-9. Prove origin, propagation, and symptom or add only probes for the smallest unresolved interval; keep one evolving ledger through every material transition.
-10. For diagnosis-only work, preserve evidence and remove temporary probes, debug logs, and breakpoints before reporting; otherwise treat the root-cause result as intermediate, repair the causal mechanism immediately, verify separately, then remove temporary instrumentation and clear or stop owned logging artifacts.
-
-This keeps the skill focused on evidence while carrying normal debug requests through a verified repair instead of stopping at a diagnosis.
+You can delegate one reproduction or all remaining runs to the agent. Asking it to analyze an existing capture leaves ownership of future runs unchanged. Saved NDJSON files can be summarized offline without connecting to a collector.
 
 ### `debug` Architecture
 
 ```mermaid
 flowchart LR
-  User["Developer / Operator"] --> Agent["Agent Runtime"]
-  Agent --> Skill["debug/SKILL.md<br/>workflow + guardrails"]
-  Agent --> Plan["Coverage plan<br/>boundaries + hypotheses + debugger strategy + probes"]
+  User["Developer"] -->|Capture only| Debug["debug"]
+  User -->|Diagnose, fix or verify| Doctor["Code Doctor"]
+  Doctor -->|Request observations| Debug
+  Debug --> Plan["Coverage plan"]
   Plan --> Validator["debug_plan.py"]
-  Plan --> Breakpoints["Native debugger<br/>broad initial breakpoint batch"]
-  Plan --> Logs["Temporary instrumentation"]
-  Agent --> App["Target app under debug"]
-  Breakpoints --> App
-  Logs --> Collector["Local NDJSON collector<br/>same-origin dashboard + APIs"]
-  App --> Logs
-  Collector --> File["Session log file"]
+  Validator -->|Validated plan| Probes["Breakpoints and structured probes"]
+  Probes --> App["Target application"]
+  App --> Collector["Local collector"]
   Collector --> UI["Live dashboard"]
-  File --> Summary["summarize_debug_log.py<br/>expected probes + correlation hierarchy"]
-  Summary --> Agent
-  UI --> Agent
-  Agent --> Repair["Root-cause repair + post-repair verification"]
+  Collector --> File["NDJSON"]
+  Debug -->|Offline log| File
+  File --> Summary["summarize_debug_log.py"]
+  Summary -->|Capture results| User
+  Summary -->|Evidence for investigation| Doctor
+  Doctor -->|Diagnosis or verified repair| User
 ```
-
-### `debug` Highlights
-
-- Evidence-first debugging instead of inspection-only reasoning
-- One coverage-first workflow whose breadth scales with reproduction cost and observer risk
-- One pre-execution native-breakpoint setup phase that installs every safe nonredundant first-pass location, with explicit deferred activation and non-pausing fallback when debugger suspension is unsafe
-- One closed-schema, machine-validated coverage plan shared by location sync and expected-probe analysis, plus mandatory semantic contradiction review so descriptive prose cannot become a second occurrence policy
-- High-information instrumentation with payload-only cost controls, all-occurrence event cardinality, and explicit cleanup after diagnosis-only completion or repair verification
-- Parent-flow, operation, request, child-correlation, and run-aware log analysis
-- One evolving root-cause ledger across evidence collection, repair, verification, and cleanup
-- Local collector bootstrap when the host does not already provide logging
-- Ledger-first exact-ready-file session resume across user replies, analysis, context compaction, repair, and fresh run IDs, without duplicate ports or dashboard tabs
-- Automatic local dashboard startup, bounded confirmation recovery, and a deterministic `dashboard-status` line in every user-owned reproduction handoff
-- Agent-owned collection shutdown from an ordinary user completion message, without an extra click or manual Stop/Freeze; reconcile a complete capture when possible, otherwise freeze the persisted evidence as explicitly incomplete and analyze its usable records
-- One mutually exclusive Freeze/Resume control backed by a collector-global recording gate: keep `FROZEN` through analysis and repair, and Resume only for a prepared next pass
-- Scannable Markdown handoffs for user-owned reproduction, evidence analysis, and repair verification, with blank-line-separated headings and lists
-- Readable dashboard summaries that prefer optional human messages and fall back to structured event names or probe IDs without rewriting raw evidence
-- Language-neutral event delivery that reuses a project or host logger first, falls back to the target runtime's native HTTP client, and never requires a bundled JavaScript transport
-- Language-neutral helper placement with per-importer native resolution; an optional path utility covers slash-delimited file-relative references without pretending to model package, namespace, or alias semantics
-- A deliberately small collector recording surface—collect, Freeze, Resume, Clear, and Stop—while preserving dashboard auto-open, live filtering and detail views, IDE source opening, location sync, and configuration interactions
-- Explicit prohibition on app-local proxy routes unless direct browser-to-collector delivery is proven blocked
 
 ### `debug` Runtime Support
 
-The current `debug` skill is intentionally portable. The bundled coverage validator, session helper, summarizer, and collector use Python 3; an authoritative host session may provide equivalent evidence operations, but the coverage-plan gate must still be validated. It works with:
+The bundled coverage validator, session helper, summarizer and collector use Python 3. A host session can provide equivalent evidence operations. Planned instrumentation still requires coverage validation. The skill works in these environments.
 
 - OpenAI Codex and similar local-skill runtimes
 - Agent shells that read `~/.agents/skills/<name>/SKILL.md`
@@ -504,9 +481,12 @@ If your runtime ignores [`skills/debug/agents/openai.yaml`](./skills/debug/agent
 
 ### `debug` Collector
 
-The bundled collector is a zero-dependency Python app built on the standard library. While recording is live, its only write endpoint, `POST /ingest`, accepts either one JSON event or an exact `{"events": [...]}` multi-event envelope; every accepted event is flushed as its own NDJSON line before success is returned. The recording lifecycle is intentionally limited to collect, Freeze, Resume, Clear, and Stop. `Freeze` changes every dashboard to `FROZEN` and rejects new ingest requests without writing them, while the UI continues refreshing and `Clear` and `Stop` remain available. A request spanning a Freeze/Resume transition is also rejected and cannot spill into the next recording window. Clear removes existing evidence without resuming recording. Because the collector owns this state, all tabs, reloads, and later analysis turns that reuse the same collector observe the same gate; `Resume` re-enables future writes globally. An ordinary user completion message tells the agent to close collection immediately; no additional end-of-capture action is required. The agent first uses available controls to detach producers and finish logging, then freezes the collector and reconciles persistence. If a checkpoint, shutdown, or delivery cannot be confirmed, it freezes the records already persisted, labels capture incomplete, and analyzes the usable evidence without treating missing events as proof of absence. Both paths require confirmed frozen state before analysis and keep recording frozen through repair. It preserves required evidence, updates instrumentation, and clears stale logs while frozen, then resumes only after the next pass is fully prepared. The collector performs no envelope identity binding, deduplication, replay, retry, generation tracking, or application lifecycle orchestration; a client must not automatically retry an ambiguous response. The log stream prefers the optional human-readable `message`, then falls back to the required structured `event`, then its `probeId`, so valid compact events remain readable without mutating the NDJSON evidence. On continuation, `debug_session.py resume --ready-file` validates only the exact active ready file recorded in the investigation ledger; it never scans for another session, starts a collector, or opens UI. A successful resume keeps the same endpoint, port, evidence file, dashboard, IDE selection, and location state across fresh run IDs. Browser-capable local startup automatically attempts to open and confirm the dashboard after HTTP readiness, with at most two fallback attempts. Use `--no-open-dashboard` only when the collector host is verified to have no usable local graphical browser; user-owned reproduction and missing agent browser control are not opt-out reasons, and a failed open never blocks evidence collection. Before every deliberate recording pass, the agent refreshes the active session state and runs `debug_session.py resume-recording --ready-file <READY_FILE>` only after analysis and next-run preparation are complete. Before every user-owned reproduction, it verifies that recording is live and shows the dashboard status and current URL without reopening a healthy resumed dashboard.
+The bundled collector uses the Python standard library. Its only ingestion endpoint, `POST /ingest`, accepts a single JSON event or an exact `{"events": [...]}` envelope. Each accepted event is flushed to its own NDJSON line before the collector replies. The collector does not deduplicate or replay events. Record an ambiguous write as a gap and avoid automatic retries.
 
-For any target language—including frontend and browser work—reuse an authoritative project or host logger when possible. Otherwise write the smallest runtime-native adapter that posts either one structured event or an exact `{ "events": [...] }` envelope to `/ingest`; buffering, producer ownership, flushing, and error handling remain project-side responsibilities. The skill ships no client transport and imposes no JavaScript module or registry API on the target. Detach replaceable wrappers, listeners, timers, and subscriptions before hot reload or replacement, never fire and forget ingestion, and classify timeouts or other ambiguous responses as incomplete instead of retrying under an assumed idempotency guarantee. The collector handles CORS and preflight, so the skill should not create temporary Next.js API routes or other app-local proxy layers unless direct browser delivery has been proven blocked in the current host.
+- **Delivery.** Prefer an authoritative project or host logger. Otherwise use the target runtime's native HTTP client. Direct NDJSON append requires a collector-free session with a single writer or a process-safe lock. The collector handles CORS and preflight. Use a temporary app-local proxy only if direct browser delivery is demonstrably blocked.
+- **Session reuse.** On continuation, `debug_session.py resume --ready-file <READY_FILE>` checks the exact session recorded in the ledger. It preserves the endpoint, port, evidence file, dashboard and IDE settings. Start a replacement only if the previous session is missing or unreachable, or isolation is explicitly required.
+- **Recording.** Freeze closes ingestion across all tabs, including requests spanning a Freeze/Resume transition. The dashboard keeps refreshing. Clear removes existing evidence without changing recording state. Preserve needed evidence before clearing, then use `resume-recording` only when the next pass is ready. Verify live recording with `dashboard-status` before handing off a run.
+- **Dashboard.** A new local session attempts to open and confirm its dashboard with up to two fallback attempts. Reserve `--no-open-dashboard` for hosts without a usable local graphical browser. A failed open does not block collection. Each user handoff includes the dashboard status and current URL when available. The dashboard supports filtering, event inspection, source locations and opening files in an IDE.
 
 Collector endpoints:
 
@@ -551,14 +531,25 @@ npx skills@latest add JUNERDD/skills --skill aside-devtools
 
 ### Code Doctor
 
-[Code Doctor](./skills/code-doctor/SKILL.md) checks a change for production regressions and structural risks. The two reviews share a scope and Git snapshot. Each keeps its own evidence, coverage and recommendation. Request one check or run both with `$code-doctor`.
+[Code Doctor](./skills/code-doctor/SKILL.md) can start from a reported symptom, a code change or a review report.
+
+- **Bug investigation.** Describe the trigger and what went wrong, even on a clean checkout. Code Doctor traces the symptom to its cause using code, tests and available evidence. When a runtime observation is needed, it gives [`debug`](#debug) a specific capture request. Code Doctor evaluates the returned evidence, explains unresolved gaps and, when authorized, fixes the cause and verifies the original scenario.
+- **Change review.** Ask for a correctness review, a maintainability review or both. The two reviews share a scope and Git snapshot. Each keeps its own evidence, coverage and recommendation.
+
+The recommended command installs Code Doctor and the optional [`debug`](#debug) skill together.
 
 ```bash
-npx skills@latest add JUNERDD/skills --skill code-doctor
+npx skills@latest add JUNERDD/skills --skill code-doctor --skill debug
 ```
+
+Append `-g -a codex -y` to install both globally for Codex. Omit `--skill debug` to install Code Doctor alone.
+
+Code Doctor looks for `debug` only when a recording is requested or needed. Ordinary reviews and analysis of saved logs work independently. If `debug` is missing, Code Doctor shows the [standalone install command](#debug), continues with available evidence and explains what remains unverified. It never installs skills automatically.
 
 | Request | Outcome |
 | --- | --- |
+| `$code-doctor Why does the first search overwrite the second result? Diagnose only.` | Trace the observed behavior without requiring a diff or creating a review report. Leave application behavior unchanged. |
+| `$code-doctor Fix the stale search results and verify the fix.` | Repair the confirmed cause and check that the latest search wins, using a separate runtime capture if needed. |
 | `$code-doctor` | Review local edits, or the feature branch when the working tree is clean. Save both reports and leave the code untouched. |
 | `$code-doctor Check the staged changes for regressions only.` | Trace user-visible behavior, state transitions and failures using the index. |
 | `$code-doctor Review this branch for maintainability only.` | Check ownership, unnecessary complexity, duplicated logic and file cohesion. |
@@ -570,6 +561,7 @@ Review output lives under `tmp/reviews/YYYY-MM-DD-code-doctor-<id>/`. Repair dec
 
 **Migration from Bugbot and Thermobot.** Install `code-doctor` for both workflows. Use the behavior or maintainability option above for the former standalone checks. Existing `bb-…` and `tb-…` directories remain readable in place. Give the report path when a finding ID could refer to multiple reviews. No migration of historical reports is required.
 
+- [Bug investigation](./skills/code-doctor/references/bug-investigation.md) and [root-cause ledger](./skills/code-doctor/references/root-cause-document.md)
 - [Scope and report layout](./skills/code-doctor/references/scope.md) and [Git snapshot helper](./skills/code-doctor/scripts/review_snapshot.py)
 - [Correctness](./skills/code-doctor/references/correctness.md) with [observable behavior](./skills/code-doctor/references/visible-behavior.md) and [invariant checks](./skills/code-doctor/references/invariant-lenses.md)
 - [Maintainability](./skills/code-doctor/references/maintainability.md) with [ownership](./skills/code-doctor/references/shortcut-lenses.md) and [reuse checks](./skills/code-doctor/references/reuse-lenses.md)
@@ -704,6 +696,7 @@ When you add more skills later:
     │   ├── SKILL.md
     │   ├── agents/openai.yaml
     │   ├── references/
+    │   │   ├── bug-investigation.md
     │   │   ├── correctness-report.md
     │   │   ├── correctness.md
     │   │   ├── decision.md
@@ -711,6 +704,7 @@ When you add more skills later:
     │   │   ├── maintainability-report.md
     │   │   ├── maintainability.md
     │   │   ├── reuse-lenses.md
+    │   │   ├── root-cause-document.md
     │   │   ├── scope.md
     │   │   ├── shortcut-lenses.md
     │   │   ├── verification.md
@@ -741,7 +735,6 @@ When you add more skills later:
     │   ├── references/
     │   │   ├── browser-debugging.md
     │   │   ├── coverage-first-debugging.md
-    │   │   ├── root-cause-document.md
     │   │   └── runtime-debugging.md
     │   └── scripts/
     │       ├── debug_import_path.py

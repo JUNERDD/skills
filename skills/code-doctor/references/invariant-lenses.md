@@ -1,6 +1,6 @@
 # Invariant Candidate Lenses
 
-Use these nine lenses strictly as **candidate generators** during `Map Affected Behavior` and `Recursive Defect Sweep` in [correctness](correctness.md). Apply only lenses matching constructs touched by the diff; every candidate still requires causal proof under the `Finding Bar` and `Evidence And Exclusion Bar`.
+Use these lenses to generate candidates for a [bug investigation](bug-investigation.md) or a [correctness review](correctness.md). For a reported bug, apply the relevant checks to its execution path and require evidence of the cause. For review, focus on constructs touched by the diff and apply the finding and exclusion rules.
 
 ## Candidate Lenses
 
@@ -61,4 +61,4 @@ Workflows that persist intermediate or optimistic state before terminal error/ab
 ## Precision Guardrails
 
 - **Verify concrete wiring and realistic bounds:** inspect actual call sites and bindings rather than parameter or callback names, and trace upstream throttling, debouncing, batching, and realistic payload sizes before claiming performance defects.
-- **Enforce the canonical exclusion bar:** apply all six rules in `Evidence And Exclusion Bar` ([../SKILL.md](../SKILL.md#evidence-and-exclusion-bar))—baseline `git show` verification, outside-diff intent authority, universal shared-state exclusion, test-mirage auditing, exact branch/mode verification, and grep-hit exhaustion with cross-boundary contract checks—before reporting or dismissing any lens candidate.
+- For change reviews, apply the [evidence and exclusion bar](../SKILL.md#evidence-and-exclusion-bar) before reporting or dismissing any candidate.

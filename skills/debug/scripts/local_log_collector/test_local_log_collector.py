@@ -343,6 +343,18 @@ class CollectorDashboardStartupTests(unittest.TestCase):
 class CollectorServerSecurityTests(ConfigPathMixin, unittest.TestCase):
     def setUp(self) -> None:
         super().setUp()
+        # Put VS Code first so selecting Zed exercises the configured default.
+        ide_options = mock.patch.object(
+            collector_server,
+            'list_ide_options',
+            return_value=[
+                {'id': 'vscode', 'label': 'VS Code', 'available': True, 'launcher': 'cli'},
+                {'id': 'zed', 'label': 'Zed', 'available': True, 'launcher': 'cli'},
+            ],
+        )
+        ide_options.start()
+        self.addCleanup(ide_options.stop)
+
         self.workspace_root = self.temp_path / 'workspace'
         self.workspace_root.mkdir(parents=True, exist_ok=True)
         self.log_file = self.workspace_root / 'collector.ndjson'
@@ -1746,7 +1758,7 @@ class CollectorServerSecurityTests(ConfigPathMixin, unittest.TestCase):
         self.assertTrue(payload['confirmed'])
         self.assertEqual(payload['location']['displayPath'], 'src/app.ts')
         self.assertTrue(payload['location']['openable'])
-        open_mock.assert_called_once()
+        open_mock.assert_called_once_with('zed', mock.ANY)
 
     def test_open_location_rejects_ide_override(self) -> None:
         source_file = self.workspace_root / 'src' / 'app.ts'
@@ -1769,6 +1781,7 @@ class CollectorServerSecurityTests(ConfigPathMixin, unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(payload['error'], 'ide_mismatch')
         self.assertEqual(payload['ide'], 'zed')
+        self.assertEqual(payload['requestedIde'], 'vscode')
         open_mock.assert_not_called()
 
     def test_sync_locations_requires_dashboard_token(self) -> None:

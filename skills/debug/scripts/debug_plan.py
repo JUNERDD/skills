@@ -35,8 +35,7 @@ SENTINEL_ROLES = {"flow-start", "flow-terminal", "observation-checkpoint"}
 COMPLETION_MODES = {"flow-terminal", "observation-checkpoint"}
 DELEGATION_SCOPES = {"single-run", "remaining-runs"}
 DEBUGGER_MODES = {"attached", "unavailable", "unsafe"}
-COVERAGE_GATES = {
-    "causeFamiliesReviewed",
+CAPTURE_GATES = {
     "firstPassBreakpointBatchReviewed",
     "observerCostReviewed",
     "privacyReviewed",
@@ -44,17 +43,15 @@ COVERAGE_GATES = {
     "correlationChecked",
     "eventCardinalityReviewed",
 }
-TOP_LEVEL_FIELDS = {
-    "failureContract",
-    "excludedCauseFamilies",
+COMMON_PLAN_FIELDS = {
     "run",
     "boundaries",
-    "hypotheses",
     "probes",
     "debuggerStrategy",
     "coverage",
 }
-FAILURE_CONTRACT_FIELDS = {
+CAPTURE_CONTRACT_STRINGS = ("objective", "trigger", "scope")
+FAILURE_CONTRACT_STRINGS = (
     "expected",
     "observed",
     "trigger",
@@ -63,8 +60,7 @@ FAILURE_CONTRACT_FIELDS = {
     "timing",
     "lastKnownGood",
     "reproductionCost",
-    "constraints",
-}
+)
 EXCLUDED_CAUSE_FAMILY_FIELDS = {"family", "reason"}
 RUN_FIELDS = {
     "runId",
@@ -110,7 +106,6 @@ BREAKPOINT_DEFER_REASONS = {
     "observer-risk",
     "privacy-risk",
 }
-COVERAGE_FIELDS = COVERAGE_GATES | {"residualAmbiguities"}
 PROBE_FIELDS = {
     "probeId",
     "location",
@@ -245,6 +240,20 @@ class _Validator:
             result.append(normalized)
         return result
 
+    def hypothesis_ids(
+        self,
+        item: dict[str, Any],
+        path: str,
+        *,
+        capture_only: bool,
+        sentinel: bool = False,
+    ) -> list[str]:
+        if capture_only:
+            if item.get("hypothesisIds") != []:
+                self.error(f"{path}.hypothesisIds", "must be [] for a captureContract")
+            return []
+        return self.string_list_field(item, "hypothesisIds", path, allow_empty=sentinel)
+
 
 def _indexed_objects(
     validator: _Validator,
@@ -325,34 +334,30 @@ def validate_plan(plan: Any) -> dict[str, Any]:
         validator.error("plan", "must be a JSON object")
         return _report(validator, {})
 
-    _reject_unknown_fields(validator, plan, TOP_LEVEL_FIELDS, "plan")
-
-    failure_contract = validator.object_field(plan, "failureContract", "")
+    if len({"captureContract", "failureContract"}.intersection(plan)) != 1:
+        validator.error("plan", "must contain exactly one of captureContract or failureContract")
+        return _report(validator, {})
+    capture_only = "captureContract" in plan
+    if capture_only:
+        contract_key = "captureContract"
+        contract_strings = CAPTURE_CONTRACT_STRINGS
+        plan_fields = COMMON_PLAN_FIELDS | {contract_key}
+        gates = CAPTURE_GATES
+    else:
+        contract_key = "failureContract"
+        contract_strings = FAILURE_CONTRACT_STRINGS
+        plan_fields = COMMON_PLAN_FIELDS | {contract_key, "hypotheses", "excludedCauseFamilies"}
+        gates = CAPTURE_GATES | {"causeFamiliesReviewed"}
+    _reject_unknown_fields(validator, plan, plan_fields, "plan")
+    contract = validator.object_field(plan, contract_key, "")
     _reject_unknown_fields(
-        validator,
-        failure_contract,
-        FAILURE_CONTRACT_FIELDS,
-        "failureContract",
+        validator, contract, set(contract_strings) | {"constraints"}, contract_key
     )
-    for key in (
-        "expected",
-        "observed",
-        "trigger",
-        "scope",
-        "frequency",
-        "timing",
-        "lastKnownGood",
-        "reproductionCost",
-    ):
-        validator.string_field(failure_contract, key, "failureContract")
-    validator.string_list_field(
-        failure_contract,
-        "constraints",
-        "failureContract",
-        allow_empty=True,
-    )
+    for key in contract_strings:
+        validator.string_field(contract, key, contract_key)
+    validator.string_list_field(contract, "constraints", contract_key, allow_empty=True)
 
-    raw_exclusions = plan.get("excludedCauseFamilies")
+    raw_exclusions = [] if capture_only else plan.get("excludedCauseFamilies")
     excluded_cause_family_count = 0
     if not isinstance(raw_exclusions, list):
         validator.error("excludedCauseFamilies", "must be an array")
@@ -485,7 +490,7 @@ def validate_plan(plan: Any) -> dict[str, Any]:
             breakpoint_items.append((index, breakpoint))
 
     boundary_items = _indexed_objects(validator, plan, "boundaries")
-    hypothesis_items = _indexed_objects(validator, plan, "hypotheses")
+    hypothesis_items = [] if capture_only else _indexed_objects(validator, plan, "hypotheses")
     probe_items = _indexed_objects(validator, plan, "probes")
     boundaries = _index_unique_ids(validator, boundary_items, "boundaries", "id")
     hypotheses = _index_unique_ids(validator, hypothesis_items, "hypotheses", "id")
@@ -561,8 +566,8 @@ def validate_plan(plan: Any) -> dict[str, Any]:
                 f"{path}.sharedBoundaryRationale",
                 "must be omitted unless boundaryIds contains multiple boundaries",
             )
-        breakpoint_hypothesis_refs[breakpoint_id] = validator.string_list_field(
-            breakpoint, "hypothesisIds", path, allow_empty=False
+        breakpoint_hypothesis_refs[breakpoint_id] = validator.hypothesis_ids(
+            breakpoint, path, capture_only=capture_only
         )
         if "condition" in breakpoint:
             validator.string_field(breakpoint, "condition", path)
@@ -655,13 +660,13 @@ def validate_plan(plan: Any) -> dict[str, Any]:
             probe,
             "boundaryIds",
             path,
-            allow_empty=True,
+            allow_empty=not capture_only or role in SENTINEL_ROLES,
         )
-        probe_hypothesis_refs[probe_id] = validator.string_list_field(
+        probe_hypothesis_refs[probe_id] = validator.hypothesis_ids(
             probe,
-            "hypothesisIds",
             path,
-            allow_empty=role in SENTINEL_ROLES,
+            capture_only=capture_only,
+            sentinel=role in SENTINEL_ROLES,
         )
         expected_occurrence = validator.string_field(
             probe, "expectedOccurrence", path
@@ -798,6 +803,8 @@ def validate_plan(plan: Any) -> dict[str, Any]:
                 "must map to at least one existing boundary",
             )
         breakpoint_boundary_ids.update(valid_boundaries)
+        if capture_only:
+            continue
         valid_hypotheses = _validate_references(
             validator,
             breakpoint_hypothesis_refs.get(breakpoint_id, []),
@@ -876,6 +883,8 @@ def validate_plan(plan: Any) -> dict[str, Any]:
             "boundary",
         )
         observed_boundary_ids.update(valid_boundaries)
+        if capture_only:
+            continue
         valid_hypotheses = _validate_references(
             validator,
             probe_hypothesis_refs.get(probe_id, []),
@@ -917,8 +926,8 @@ def validate_plan(plan: Any) -> dict[str, Any]:
         validator.error("probes", "must include at least one flow-terminal sentinel")
 
     coverage = validator.object_field(plan, "coverage", "")
-    _reject_unknown_fields(validator, coverage, COVERAGE_FIELDS, "coverage")
-    for gate in sorted(COVERAGE_GATES):
+    _reject_unknown_fields(validator, coverage, gates | {"residualAmbiguities"}, "coverage")
+    for gate in sorted(gates):
         if coverage.get(gate) is not True:
             validator.error(f"coverage.{gate}", "must be true before reproduction")
     coverage_ambiguities = validator.string_list_field(
@@ -932,6 +941,7 @@ def validate_plan(plan: Any) -> dict[str, Any]:
             "coverage.residualAmbiguities",
             f"contains {len(coverage_ambiguities)} unresolved ambiguity item(s)",
         )
+    probe_mappings = probe_boundary_refs if capture_only else probe_hypothesis_refs
     context = {
         "boundaryCount": len(boundary_items),
         "hypothesisCount": len(hypothesis_items),
@@ -940,7 +950,7 @@ def validate_plan(plan: Any) -> dict[str, Any]:
         "flowTerminalProbeCount": role_values.count("flow-terminal"),
         "observationCheckpointProbeCount": role_values.count("observation-checkpoint"),
         "sharedProbeCount": sum(
-            1 for refs in probe_hypothesis_refs.values() if len(set(refs)) > 1
+            1 for refs in probe_mappings.values() if len(set(refs)) > 1
         ),
         "initialBreakpointCount": initial_breakpoint_count,
         "deferredBreakpointCount": deferred_breakpoint_count,
