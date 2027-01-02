@@ -22,18 +22,16 @@ Some runtimes do not recurse through that extra collection directory.
 
 ## Path Rules
 
-There are three different paths in this setup. Do not mix them up.
-
-- Repository checkout path: where the `JUNERDD/skills` Git repository lives.
-- Skill discovery path: the shared `~/.agents/skills` directory read by agent
-  runtimes.
-- Installation state path: the manifest and managed hook snapshot, normally
-  below `~/.local/state/junerdd-skills/`.
+- Keep the source skills in the `JUNERDD/skills` checkout.
+- Choose one or more discovery directories for the runtimes you use.
+  The first install defaults to `~/.agents/skills`.
+- The installer stores its manifest and managed hook snapshot under
+  `~/.local/state/junerdd-skills/` by default.
 
 The installer creates one symlink per direct child containing `SKILL.md`. It
 does not replace the skill discovery directory itself and does not modify other
 skills already installed there. Keep the installation state outside the entire
-repository checkout, the selected source tree, and the discovery directory.
+repository checkout, the selected source tree, and all discovery directories.
 
 ## Install Location Policy
 
@@ -63,24 +61,42 @@ The installer creates that directory when it is missing, leaves unrelated
 entries inside it untouched, and records ownership exactly as it does for the
 default target.
 
-One checkout owns one target. Reinstalling with a different `--target` migrates
-the installation: managed links at the previous target are removed before the
-new ones are created. Do not pass a second `--target` to serve a second runtime.
+### Serving several runtimes
 
-When several runtimes must see the same skills, keep one real directory as the
-hub, install the link farm into that hub once, and give every other runtime a
-single directory symlink to it:
+Repeat `--target` to link the same skills into every directory you need. This
+serves both `~/.agents/skills` and Claude Code from one installation:
+
+```bash
+node scripts/sync-skill-links.mjs install \
+  --target ~/.agents/skills \
+  --target ~/.claude/skills
+```
+
+The managed Git hooks, `sync`, `doctor`, and `uninstall` cover every
+installed target. Install and sync check all directories for name collisions
+before changing links. If a link change or manifest write fails, the installer
+rolls back link changes across directories.
+
+- Use separate real directories. Keep them outside the skill source tree and
+  avoid nesting them inside one another.
+- The targets you pass replace the installed set. To add one, pass the existing
+  targets as well; to drop one, pass only those you want to keep, and its
+  managed links are removed.
+- `install` without `--target` keeps the installed set, so rerunning it to
+  refresh the hooks changes no target.
+- `sync`, `doctor`, and `uninstall` need no `--target`. If you pass any, they
+  must name the full installed set.
+- The installer adopts existing links to the same skills. It points indirect
+  links directly at the checkout so removing another target keeps them working.
+
+Only this repository's skills are linked. To expose everything in
+`~/.agents/skills` to another runtime, including skills from other sources, and
+when that runtime's directory does not exist yet, use one directory symlink
+instead of a second target:
 
 ```bash
 ln -s ~/.agents/skills ~/.claude/skills
 ```
-
-Claude Code follows symlinked entries inside a discovery directory, so a
-per-entry mirror also works. It needs continuous maintenance: the managed Git
-hooks reconcile only the installed target, which leaves every added, removed, or
-renamed skill missing from the mirror until someone links it by hand. A single
-root symlink cannot drift. After creating it, restart the runtime once and
-confirm that it lists the skills.
 
 ## Installation
 
@@ -103,7 +119,8 @@ confirm that it lists the skills.
    ```
 
    Add `--target <path>` when the runtime reads a different discovery
-   directory, as described in the discovery directory policy above.
+   directory, or repeat it to serve several, as described in the discovery
+   directory policy above.
 
    The command:
 
@@ -171,10 +188,14 @@ merges, rebases, branch checkouts, and local commits:
 - a deleted skill loses only its previously managed link
 - a renamed skill is treated as one managed removal plus one creation
 
-The hooks invoke the pinned synchronizer beside the state file rather than code
-from the destination branch. Rerun `install` when this repository's link-manager
-implementation changes; ordinary skill content and directory changes do not
-require reinstalling it.
+The hooks run the pinned synchronizer beside the state file. After upgrading
+from the single-target installer, run `install` once from your main checkout
+to refresh the hooks and migrate the manifest to version 2. Keep any custom
+`--state` and `--source` arguments. Omit `--target` to keep your installed
+directories. If you manage your own hooks, keep using `--no-hooks` and update
+your external synchronizer before migrating. Older synchronizers cannot read
+version 2. Running `sync` alone keeps a version 1 manifest compatible with its
+existing hooks.
 
 When skill directories are added, removed, or renamed without a following Git
 operation, reconcile them explicitly:
@@ -186,6 +207,13 @@ node scripts/sync-skill-links.mjs sync
 Run the doctor command at any time to detect missing links, ownership drift, a
 reintroduced legacy collection link, disabled hooks, or changed/missing managed
 hook assets.
+
+With the default source, linked Git worktrees share the main checkout's hooks.
+Creating a linked worktree, checking out a branch there or committing there
+leaves the main checkout's links alone. Run `sync` and `doctor` in the
+installed checkout. To serve a worktree's skills on purpose, run `install`
+inside it. The next sync or managed hook in the main checkout moves the links
+back.
 
 After the checkout directory is moved, the next sync, install, or managed Git
 hook remaps the default repository-relative source. A custom `--source` remains
@@ -200,8 +228,10 @@ From the installed checkout, run:
 node scripts/sync-skill-links.mjs uninstall
 ```
 
-The command removes only manifest-owned symlinks that still point to their
-recorded source directories. Changed paths and unrelated skills are preserved.
+The command removes only manifest-owned symlinks, in every installed target,
+that still point to their recorded source directories. Changed paths and
+unrelated skills are preserved. If removing a link fails, earlier link
+removals are rolled back before the installer touches the Git configuration.
 It also restores the previous local Git hooks configuration when the installer
 enabled it, removes its local ownership metadata, and deletes unchanged managed
 hook assets before removing the installation state file.
