@@ -8,6 +8,15 @@
 - **Physical products.** Use front, side, rear, connector, and detail views, dimensioned drawings, or CAD to establish silhouette, proportions, pivots, and assembly order. Light for material and force direction. Convey inertia, contact, rebound, occlusion, and applied force. Keep reflections responsive to movement. Give transparent parts front and rear surfaces, thickness, and layered reflections. For reverse views or disassembly, use real geometry or multiple camera angles. Avoid stretching a single flat image or presenting unknown internals as fact.
 - **Services and invisible processes.** Follow the same identifiable object through actual input, handoffs, waiting, and delivery. Ground logs, routes, and values in verifiable examples with units. Be able to explain every abstract graphic. Distinguish editorial timing, illustrative data changes, and simulated physics from measured performance.
 
+## Compose for the moving subject
+
+1. Identify the point the viewer should find first and where attention should go next. It might be a joint, a selected word, a face or an item exchanged between people. Distinguish the visible subject from the surrounding layer, canvas or rig. An overview may need the full silhouette. A detail can leave the frame if the viewer can still place it and see the change.
+2. Compose for the actual crop. Keep space for a gaze, movement, incoming object, copy or a deliberate pause. When centering matters, start from the visible outline, then judge visual weight with the final light and text. A bright edge can pull attention away from a geometrically centered subject. Check the small image before measuring offsets.
+3. Play through entry, maximum reach, closest approach, the decisive instant and exit. Check both sides of cuts. Toggle captions, graphics and platform overlays. Verify every requested aspect ratio separately. A wide shot with room for a headline may need a different camera path or a later title in portrait.
+4. If the subject appears pinned to an edge, compare the clean frame, the composite and the delivered crop. Fix the first stage that creates the problem. Adjust framing or layout across the move, keeping real pivots, interaction targets and intentional off-center compositions intact. Re-centering every frame can introduce drift during a hold.
+
+For a 3D shot, use the production tool's camera projection and material tests where available. With Blender, the optional `$blender` skill can measure the selected subject and diagnose shading. Check the finished image for occlusion, focus, reflections, optical weight and overlays regardless of the tool.
+
 ## Choose how motion works
 
 Define what drives movement in this film. A touchscreen may suggest inertia, contact, and occlusion. Assembly might follow axes, contact, and sound. In a data comparison, a locked camera can let the changing values carry the action. Static shots, hard cuts, and pauses each have a place. For every shot, explain what the viewer's eye follows and why the cut belongs there.
