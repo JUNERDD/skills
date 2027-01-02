@@ -32,6 +32,7 @@ If you are deciding what to install, start here:
 - [`composable-components`](#composable-components) - author compound React APIs with genuinely configurable public parts
 - [`find-local-skill`](#find-local-skill) - decompose requests, then find relevant local skills
 - [`github-context7-research`](#github-context7-research) - verify library docs against version-matched source and history
+- [`how-why`](#how-why) - explain how project code works and trace the decisions behind it
 - [`git-commit`](#git-commit) - draft a Conventional Commit message from the staged diff
 - [`mr`](#mr) - use and maintain the Git MR/PR helper CLI
 - [`split-commits`](#split-commits) - split a mixed working tree into focused local commits
@@ -91,6 +92,7 @@ npx skills@latest add JUNERDD/skills --skill exhaustive-code-slimmer
 npx skills@latest add JUNERDD/skills --skill composable-components
 npx skills@latest add JUNERDD/skills --skill find-local-skill
 npx skills@latest add JUNERDD/skills --skill github-context7-research
+npx skills@latest add JUNERDD/skills --skill how-why
 npx skills@latest add JUNERDD/skills --skill bugbot
 npx skills@latest add JUNERDD/skills --skill thermobot
 npx skills@latest add JUNERDD/skills --skill artifact-template-soft-focus-color-haze
@@ -242,6 +244,27 @@ Key entry points:
 
 - Evidence workflow and guardrails: [`skills/github-context7-research/SKILL.md`](./skills/github-context7-research/SKILL.md)
 - MCP dependencies and automatic invocation policy: [`skills/github-context7-research/agents/openai.yaml`](./skills/github-context7-research/agents/openai.yaml)
+
+### `how-why`
+
+[`skills/how-why/`](./skills/how-why/) answers questions about the current project from source code and existing project records. Ask about the implementation, the design decision, or both. It cites the relevant code and history, labels inferences, and flags gaps in the record. It leaves the working tree untouched and does not run the project or its tests.
+
+Install:
+
+```bash
+npx skills@latest add JUNERDD/skills --skill how-why
+```
+
+Example questions:
+
+- `$how-why How does a skill slug become a localized detail page?`
+- `$how-why Why did we switch to one symlink per skill?`
+- `$how-why How does sync handle a missing installation, and why was that behavior chosen?`
+
+Key entry points:
+
+- [Code and history guidance](./skills/how-why/SKILL.md)
+- [Agent metadata](./skills/how-why/agents/openai.yaml)
 
 ### `git-commit`
 
@@ -775,6 +798,10 @@ When you add more skills later:
     │   └── scripts/
     │       └── list_agent_skills.py
     ├── github-context7-research/
+    │   ├── SKILL.md
+    │   └── agents/
+    │       └── openai.yaml
+    ├── how-why/
     │   ├── SKILL.md
     │   └── agents/
     │       └── openai.yaml

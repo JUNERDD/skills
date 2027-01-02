@@ -269,6 +269,48 @@ export const SKILLS: SkillDetail[] = [
     ],
   },
   {
+    slug: "how-why",
+    title: "how-why",
+    category: "Codebase exploration",
+    blurb: "Trace how a feature works and why the team designed it that way.",
+    lead:
+      "Follow a path through the current code, look up the reasons behind a design decision, or connect the two.",
+    overview:
+      "Ask a question about the current project in plain language or invoke $how-why directly. For questions about behavior, it reads the relevant code. For questions about intent, it looks for explanations in commits, pull requests, and decision records.",
+    bestFor: [
+      "What happens between clicking Save and seeing the updated value?",
+      "Which module owns the draft, and who can update it?",
+      "Why did the team move validation to the server, and which checks still run in the client?",
+    ],
+    workflow: [
+      "Identify whether the question calls for an explanation of the implementation, the design history, or both.",
+      "For the implementation, follow the entry point through key branches and state changes to the result.",
+      "For the design history, find the change and check what the authors recorded about their reasons.",
+      "Cite the relevant code or historical sources and flag any gaps.",
+    ],
+    outputs: [
+      "A direct answer with file locations or links to the records behind it.",
+      "A clear distinction between documented facts, inferences, and remaining unknowns.",
+    ],
+    guardrails: [
+      "Keep the investigation read-only. Leave files and Git state untouched, and skip running the project or its tests.",
+      "Avoid inferring the authors' intent from the current implementation alone.",
+      "Use debug for runtime failures and github-context7-research for third-party library questions.",
+    ],
+    entryPoints: [
+      {
+        label: "Workflow",
+        path: "skills/how-why/SKILL.md",
+        description: "How to trace code, investigate design history, and cite evidence.",
+      },
+      {
+        label: "Runtime metadata",
+        path: "skills/how-why/agents/openai.yaml",
+        description: "Display name, short description, and default prompt.",
+      },
+    ],
+  },
+  {
     slug: "git-commit",
     title: "git-commit",
     category: "Git workflow",

@@ -194,6 +194,37 @@ const skillTranslations: Partial<Record<Locale, Record<string, SkillTranslation>
         { description: "GitHub 与 Context7 MCP 依赖及隐式调用策略。", label: "运行时元数据" },
       ],
     },
+    "how-why": {
+      category: "代码理解",
+      blurb: "追踪功能的实现路径，了解团队当初为何这样设计。",
+      lead: "沿着代码看功能如何实现，查阅项目记录了解设计缘由，也可以把两者联系起来。",
+      overview:
+        "询问当前项目的实现或设计缘由时，Agent 可以自动选用这个 skill。你也可以显式调用 $how-why。问实现时，它会阅读相关代码。问设计初衷时，它会查阅 Git 提交、PR 讨论和决策记录。",
+      bestFor: [
+        "从点击保存到页面显示新值，中间发生了什么？",
+        "哪个模块负责维护草稿？谁可以更新它？",
+        "当初为什么把校验移到服务端？客户端还保留了哪些检查？",
+      ],
+      workflow: [
+        "判断问题涉及当前实现、设计历史，还是两者都涉及。",
+        "解释实现时，从入口沿着关键分支和状态变化追踪到结果。",
+        "追溯设计时，找到相关改动，查证作者当时记录的理由。",
+        "标明代码位置或历史来源，并指出现有证据的缺口。",
+      ],
+      outputs: [
+        "直接回答问题，附上对应的代码位置或历史记录链接。",
+        "区分有据可查的事实、推断和尚未确定的部分。",
+      ],
+      guardrails: [
+        "只读分析项目，不改文件或 Git 状态，不运行项目或测试。",
+        "避免仅凭当前实现推断作者当初的意图。",
+        "运行时故障排查用 debug，第三方库调研用 github-context7-research。",
+      ],
+      entryPoints: [
+        { description: "代码路径追踪、设计历史调查与证据引用方法。", label: "工作流" },
+        { description: "显示名称、简短介绍和默认提示词。", label: "运行时元数据" },
+      ],
+    },
     "git-commit": {
       category: "Git 工作流",
       blurb: "根据 staged diff 起草 Conventional Commit 消息。",
