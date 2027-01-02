@@ -4,6 +4,16 @@ All notable changes to this skill collection are documented in this file.
 
 This project uses SemVer for the collection version. GitHub release tags use the `vX.Y.Z` form.
 
+## [0.2.33] - 2027-01-02
+
+### Changed
+
+- Use Code Doctor to diagnose a specific bug even on a clean checkout. It checks code, tests and saved logs first, then requests runtime evidence only when needed.
+- Keep debug available for standalone capture, collector operations and offline log summaries. Capture a normal flow without a failure hypothesis, reuse a healthy collector across runs and preserve incomplete evidence before cleanup.
+- Install Code Doctor and debug together with the website or README command, or install either skill separately. If debug is missing, Code Doctor explains how to install it and continues with available evidence.
+- Link the collection to multiple agent directories with repeated `--target` options. Preserve existing targets on reinstall and roll back link changes across directories if installation fails.
+- Make collector tests independent of which IDEs are installed.
+
 ## [0.2.32] - 2027-01-02
 
 ### Changed
